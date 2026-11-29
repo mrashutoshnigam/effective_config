@@ -12,7 +12,7 @@ describe('findSpringProjects', () => {
       '/p/shop/pom.xml': '<project><parent><artifactId>starter-parent</artifactId></parent><artifactId>shop</artifactId></project>',
       '/p/shop/src/main/resources/application.yml': 'a: 1',
     });
-    expect(await findSpringProjects(['/p/shop/pom.xml'], fs)).toEqual([
+    expect(await findSpringProjects(['/p/shop/pom.xml'], ['/p'], fs)).toEqual([
       { id: '/p/shop/pom.xml', name: 'shop', dir: '/p/shop', projectFile: '/p/shop/pom.xml', kind: 'spring' },
     ]);
   });
@@ -29,7 +29,7 @@ describe('findSpringProjects', () => {
       '/p/lib/build.gradle': '',
       '/p/lib/src/main/java/application.yml': 'a: 1',
     });
-    const projects = await findSpringProjects(['/p/svc/build.gradle.kts', '/p/lib/build.gradle'], fs);
+    const projects = await findSpringProjects(['/p/svc/build.gradle.kts', '/p/lib/build.gradle'], ['/p'], fs);
     expect(projects.map((x) => [x.name, x.kind])).toEqual([['svc', 'spring']]);
   });
 
@@ -49,7 +49,7 @@ describe('findSpringProjects', () => {
       '/p/d/build.gradle': '',
       '/p/d/config/application-dev.yml': '',
     });
-    const projects = await findSpringProjects(['/p/a/build.gradle', '/p/b/build.gradle', '/p/c/build.gradle', '/p/d/build.gradle'], fs);
+    const projects = await findSpringProjects(['/p/a/build.gradle', '/p/b/build.gradle', '/p/c/build.gradle', '/p/d/build.gradle'], ['/p'], fs);
     expect(projects.map((x) => x.name)).toEqual(['a', 'b', 'c', 'd']);
   });
 
@@ -65,7 +65,7 @@ describe('findSpringProjects', () => {
       '/p/api/pom.xml': '<project><artifactId>api</artifactId></project>',
       '/p/api/src/main/resources/application.properties': '',
     });
-    const projects = await findSpringProjects(['/p/pom.xml', '/p/worker/pom.xml', '/p/api/pom.xml'], fs);
+    const projects = await findSpringProjects(['/p/pom.xml', '/p/worker/pom.xml', '/p/api/pom.xml'], ['/p'], fs);
     expect(projects.map((x) => x.name)).toEqual(['api', 'worker']);
   });
 
@@ -76,9 +76,9 @@ describe('findSpringProjects', () => {
    */
   it('prefers pom.xml over Gradle files in one directory', async () => {
     const fs = memoryFs({ '/p/x/pom.xml': '', '/p/x/build.gradle': '', '/p/x/build.gradle.kts': '', '/p/x/application.yml': '' });
-    const projects = await findSpringProjects(['/p/x/build.gradle', '/p/x/build.gradle.kts', '/p/x/pom.xml'], fs);
+    const projects = await findSpringProjects(['/p/x/build.gradle', '/p/x/build.gradle.kts', '/p/x/pom.xml'], ['/p'], fs);
     expect(projects.map((x) => x.id)).toEqual(['/p/x/pom.xml']);
-    const gradle = await findSpringProjects(['/p/x/build.gradle', '/p/x/build.gradle.kts'], fs);
+    const gradle = await findSpringProjects(['/p/x/build.gradle', '/p/x/build.gradle.kts'], ['/p'], fs);
     expect(gradle.map((x) => x.id)).toEqual(['/p/x/build.gradle.kts']);
   });
 
@@ -93,7 +93,25 @@ describe('findSpringProjects', () => {
       files[m] = '';
       files[m.replace('pom.xml', 'application.yml')] = '';
     }
-    expect(await findSpringProjects(markers, memoryFs(files))).toEqual([]);
+    expect(await findSpringProjects(markers, ['/p'], memoryFs(files))).toEqual([]);
+  });
+
+  /**
+   * Only folders below the workspace root count as ignored: a workspace living under a folder named `build`
+   * or `out` must still work, while ignored folders inside the workspace stay excluded.
+   * Expected: the project under `/home/me/build/app` is found; `/home/me/build/app/target/pom.xml` is not;
+   * with no containing root every segment is checked, so the project is skipped.
+   */
+  it('ignores only folders below the workspace root', async () => {
+    const fs = memoryFs({
+      '/home/me/build/app/pom.xml': '',
+      '/home/me/build/app/application.yml': '',
+      '/home/me/build/app/target/pom.xml': '',
+      '/home/me/build/app/target/application.yml': '',
+    });
+    const markers = ['/home/me/build/app/pom.xml', '/home/me/build/app/target/pom.xml'];
+    expect((await findSpringProjects(markers, ['/home/me/build/app'], fs)).map((x) => x.id)).toEqual(['/home/me/build/app/pom.xml']);
+    expect(await findSpringProjects(markers, ['/elsewhere'], fs)).toEqual([]);
   });
 });
 
