@@ -31,11 +31,11 @@ export interface ConfigDataOptions {
   /** Hands out display keys; keys are registered in layer order, lowest first. */
   registry: SpringKeyRegistry;
   /**
-   * `spring.profiles.include` read from a source above the config files (command line, system properties,
-   * environment). Spring reads a property from its highest-priority source, so when set it replaces the
-   * files' own includes; it keeps the order of file includes (before the selected profiles).
+   * `spring.profiles.include` profiles from the sources above the config files (command line, system
+   * properties, environment), highest priority first. Spring adds the includes of every source
+   * (`ConfigDataEnvironment.getIncludedProfiles`), so they come before the files' own includes.
    */
-  includeOverride?: string[];
+  externalIncludes?: string[];
 }
 
 /** Result of {@link loadConfigData}. */
@@ -276,7 +276,11 @@ export async function loadConfigData(options: ConfigDataOptions, selected: strin
   const defaults = listValue(merged, 'spring:profiles:default');
   const resolved = resolveProfiles({
     selected,
-    includes: options.includeOverride ?? listValue(merged, 'spring:profiles:include'),
+    includes: [
+      ...(options.externalIncludes ?? []),
+      // One contributor per document, highest priority (latest) first.
+      ...[...ungated].reverse().flatMap((doc) => listValue(mergeEntries([doc]), 'spring:profiles:include')),
+    ],
     groups: groupsOf(merged),
     defaultProfiles: defaults.length > 0 ? defaults : ['default'],
   });

@@ -133,7 +133,7 @@ export class SpringProvider implements ConfigProvider {
     }
 
     const envFile = config === undefined ? undefined : await this.readEnvFile(config, diagnostics, watchPaths);
-    const externalIncludes = this.externalValue(config, envFile, 'spring.profiles.include', 'SPRING_PROFILES_INCLUDE');
+    const externalIncludes = this.externalValues(config, envFile, 'spring.profiles.include', 'SPRING_PROFILES_INCLUDE').flatMap(parseProfileList);
 
     const registry = new SpringKeyRegistry();
     const data = await loadConfigData(
@@ -142,7 +142,7 @@ export class SpringProvider implements ConfigProvider {
         projectDir: project.dir,
         workingDir: config?.cwd ?? project.dir,
         registry,
-        includeOverride: externalIncludes === undefined ? undefined : parseProfileList(externalIncludes),
+        externalIncludes,
       },
       parseProfileList(selection.environment),
     );
@@ -196,22 +196,24 @@ export class SpringProvider implements ConfigProvider {
   }
 
   /**
-   * Reads a Spring property from the sources outside the config files, in Spring's precedence order:
-   * command line, system properties, launch `env`, `envFile`, OS environment.
+   * Reads a Spring property from every source outside the config files, in Spring's precedence order
+   * (highest first): command line, system properties, launch `env`, `envFile`, OS environment.
    * @param config Selected configuration, if any.
    * @param envFile Its parsed `envFile`, if any.
    * @param property Property name, e.g. `spring.profiles.include`.
    * @param envName Its environment variable form, e.g. `SPRING_PROFILES_INCLUDE`.
-   * @returns The value of the highest-priority source that sets it, or undefined when none does.
+   * @returns The values of the sources that set it, highest priority first.
    */
-  private externalValue(config: JavaLaunchConfig | undefined, envFile: EnvFile | undefined, property: string, envName: string): string | undefined {
+  private externalValues(config: JavaLaunchConfig | undefined, envFile: EnvFile | undefined, property: string, envName: string): string[] {
     const fromFile = envFile?.entries.filter((e) => e.name === envName).pop()?.value;
     const { osEnv } = this.options;
-    return config?.commandLine[property]
-      ?? config?.systemProperties[property]
-      ?? config?.env[envName]
-      ?? fromFile
-      ?? (Object.hasOwn(osEnv, envName) ? osEnv[envName] : undefined);
+    return [
+      config?.commandLine[property],
+      config?.systemProperties[property],
+      config?.env[envName],
+      fromFile,
+      Object.hasOwn(osEnv, envName) ? osEnv[envName] : undefined,
+    ].filter((v): v is string => v !== undefined);
   }
 
   /**
