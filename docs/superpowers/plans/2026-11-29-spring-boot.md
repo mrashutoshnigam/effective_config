@@ -108,9 +108,9 @@
   - `parsePropertyName('a.b[0].c')` → `['a','b','0','c']`; `parsePropertyName('map[a.b].x')` → `['map','a.b','x']`; `parsePropertyName('list[10]')` → `['list','10']`.
   - `yamlKeyToSegments('spring:datasource.url')` → `['spring','datasource','url']` (Review Focus 3).
   - `canonicalKey` treats `myApp.firstName`, `my-app.first-name` and `my_app.first_name` as equal: all are `myapp:firstname`.
-  - `envVarForms(['my-app','first-name'])` → `['MY_APP_FIRSTNAME','MY_APP_FIRST_NAME']`; `envVarForms(['my','list','0','name'])` includes `'MY_LIST_0_NAME'`; camelCase `['myApp','firstName']` gives the same forms as the dashed key.
+  - `envVarForms(['my-app','first-name'])` → `['MYAPP_FIRSTNAME','MY_APP_FIRST_NAME']`; `envVarForms(['my','list','0','name'])` includes `'MY_LIST_0_NAME'`; camelCase `['myApp','firstName']` gives the same forms as the dashed key.
   - `envVarSegments('MY_LIST_0_NAME')` → `['my','list','0','name']`.
-  - Registry: register `['my-app','first-name']`, then `register(['myApp','firstName'])` returns `my-app:first-name`; `envVarKey('MY_APP_FIRSTNAME')` and `envVarKey('my_app_first_name')` return `my-app:first-name`; `envVarKey('OTHER_THING')` returns `other:thing`; `sharesTopLevel('MY_APP_X')` is true and `sharesTopLevel('PATH')` false; `lookup('my-app.first-name')` and `lookup('MY_APP_FIRSTNAME')` return `my-app:first-name`.
+  - Registry: register `['my-app','first-name']`, then `register(['myApp','firstName'])` returns `my-app:first-name`; `envVarKey('MYAPP_FIRSTNAME')` and `envVarKey('my_app_first_name')` return `my-app:first-name`; `envVarKey('OTHER_THING')` returns `other:thing`; `sharesTopLevel('MY_APP_X')` is true and `sharesTopLevel('PATH')` false; `lookup('my-app.first-name')` and `lookup('MYAPP_FIRSTNAME')` return `my-app:first-name`.
 - [ ] **Step 2: Run** `npx vitest run test/unit/springKeys.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement**, following the spec's *Keys* section and the *Env var to key matching* call. Cite Spring's `ConfigurationPropertyName`, `SystemEnvironmentPropertyMapper` and `DataObjectPropertyName.toDashedForm` in comments.
 - [ ] **Step 4: Run the tests and lint.** Expected: PASS.
@@ -133,7 +133,7 @@
   keyStyle?: KeyStyle;
   // src/engine/keys.ts
   export function formatKeyPath(key: string, style?: KeyStyle): string;                  // spring: 'my:list:0:name' → 'my.list[0].name'; else unchanged
-  export function formatEnvVarName(key: string, separator: string, style?: KeyStyle): string; // spring: 'my-app:list:0' → 'MY_APP_LIST_0' (upper, '_', dashes removed); else keyToEnvVarName(key, separator)
+  export function formatEnvVarName(key: string, separator: string, style?: KeyStyle): string; // spring: 'my-app:list:0' → 'MYAPP_LIST_0' (upper, '_', dashes removed); else keyToEnvVarName(key, separator)
   // src/engine/export.ts
   toEnvLines(entries, valueOf, separator = '__', style?: KeyStyle)
   // src/panel/actions.ts
@@ -144,7 +144,7 @@
 
 - [ ] **Step 1: Write the failing tests** in `test/unit/keyStyle.test.ts`:
   - `formatKeyPath('spring:datasource:url','spring')` → `spring.datasource.url`; `formatKeyPath('my:list:0:name','spring')` → `my.list[0].name`; `formatKeyPath('A:B:0')` → `A:B:0`.
-  - `formatEnvVarName('spring:datasource:url','_','spring')` → `SPRING_DATASOURCE_URL`; `formatEnvVarName('my-app:list:0','_','spring')` → `MY_APP_LIST_0`; `formatEnvVarName('A:B','__')` → `A__B`.
+  - `formatEnvVarName('spring:datasource:url','_','spring')` → `SPRING_DATASOURCE_URL`; `formatEnvVarName('my-app:list:0','_','spring')` → `MYAPP_LIST_0`; `formatEnvVarName('A:B','__')` → `A__B`.
   - `copyText` with style `spring` returns `my.list[0].name` for `keyPath` and `MY_LIST_0_NAME` for `envVarName`, for a path with and without an entry.
   - `toEnvLines` with style `spring` writes `SPRING_DATASOURCE_URL=x`.
   - A `PanelSession` test, in the style of `test/unit/panelSession.test.ts`: a provider whose description sets `keyStyle: 'spring'` makes copy produce the dotted path.
