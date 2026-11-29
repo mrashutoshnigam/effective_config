@@ -1,3 +1,5 @@
+import type { KeyStyle } from './types';
+
 const INT_SEGMENT = /^[+-]?\d+$/;
 
 /** Parses a segment as a .NET int32 (optional sign, digits only), or returns undefined. */
@@ -71,6 +73,41 @@ export function envVarNameToKey(name: string): string {
  */
 export function keyToEnvVarName(key: string, separator = '__'): string {
   return key.split(':').join(separator);
+}
+
+/**
+ * Formats a key for display and copy.
+ * @param key Configuration key, e.g. `my:list:0:name`.
+ * @param style Key style; `spring` joins with `.` and writes numeric segments as `[n]`.
+ * @returns The formatted path (`my.list[0].name`), or the key unchanged without a style.
+ */
+export function formatKeyPath(key: string, style?: KeyStyle): string {
+  if (style !== 'spring') {
+    return key;
+  }
+  let out = '';
+  for (const segment of key.split(':')) {
+    if (isNumericSegment(segment)) {
+      out += `[${segment}]`;
+    } else {
+      out += out === '' ? segment : `.${segment}`;
+    }
+  }
+  return out;
+}
+
+/**
+ * Formats a key as an environment variable name.
+ * @param key Configuration key, e.g. `my-app:list:0`.
+ * @param separator Separator replacing `:` when no style applies.
+ * @param style Key style; `spring` upper-cases and turns dashes and `:` into `_`.
+ * @returns The name (`MY_APP_LIST_0` in spring style), else `keyToEnvVarName(key, separator)`.
+ */
+export function formatEnvVarName(key: string, separator: string, style?: KeyStyle): string {
+  if (style !== 'spring') {
+    return keyToEnvVarName(key, separator);
+  }
+  return key.split(':').join('_').replace(/-/g, '_').toUpperCase();
 }
 
 /**

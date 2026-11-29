@@ -1,6 +1,6 @@
-import { keyToEnvVarName, normalizeKey } from '../engine/keys';
+import { formatEnvVarName, formatKeyPath, normalizeKey } from '../engine/keys';
 import { toEnvLines, toNestedJson } from '../engine/export';
-import type { MergedEntry } from '../engine/types';
+import type { KeyStyle, MergedEntry } from '../engine/types';
 
 /** Placeholder emitted instead of a masked secret value. */
 const MASKED_VALUE = '***';
@@ -12,6 +12,7 @@ const MASKED_VALUE = '***';
  * @param what Which representation to copy.
  * @param revealed Key paths whose sensitive values are currently revealed (case-insensitive).
  * @param separator Separator used for env var names; defaults to `__`.
+ * @param style Optional key style for key path and env var name.
  * @returns The text, or `undefined` when the value is masked (sensitive and not revealed) or unknown.
  * `keyPath` and `envVarName` also work for paths without an entry (section rows) and are built from `path`.
  */
@@ -21,24 +22,25 @@ export function copyText(
   what: 'value' | 'keyPath' | 'envVarName',
   revealed: Set<string>,
   separator = '__',
+  style?: KeyStyle,
 ): string | undefined {
   const norm = normalizeKey(path);
   const entry = entries.find((e) => normalizeKey(e.key) === norm);
   if (!entry) {
     switch (what) {
       case 'keyPath':
-        return path;
+        return formatKeyPath(path, style);
       case 'envVarName':
-        return keyToEnvVarName(path, separator);
+        return formatEnvVarName(path, separator, style);
       case 'value':
         return undefined;
     }
   }
   switch (what) {
     case 'keyPath':
-      return entry.key;
+      return formatKeyPath(entry.key, style);
     case 'envVarName':
-      return keyToEnvVarName(entry.key, separator);
+      return formatEnvVarName(entry.key, separator, style);
     case 'value': {
       if (entry.sensitive && ![...revealed].some((r) => normalizeKey(r) === norm)) {
         return undefined;
@@ -55,6 +57,7 @@ export function copyText(
  * @param format `json` for nested JSON, `env` for `NAME=value` lines.
  * @param revealAll True to include sensitive values in plain text.
  * @param separator Separator used for env var names in `env` format; defaults to `__`.
+ * @param style Optional key style for env var names.
  * @returns The export text.
  */
 export function exportText(
@@ -62,7 +65,8 @@ export function exportText(
   format: 'json' | 'env',
   revealAll: boolean,
   separator = '__',
+  style?: KeyStyle,
 ): string {
   const valueOf = (e: MergedEntry): string | null => (e.sensitive && !revealAll ? MASKED_VALUE : e.value);
-  return format === 'json' ? toNestedJson(entries, valueOf) : toEnvLines(entries, valueOf, separator);
+  return format === 'json' ? toNestedJson(entries, valueOf) : toEnvLines(entries, valueOf, separator, style);
 }
