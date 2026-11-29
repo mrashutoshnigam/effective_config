@@ -1,5 +1,5 @@
-import type { ConfigNode, MergedEntry } from './types';
-import { keyToEnvVarName } from './keys';
+import type { ConfigNode, KeyStyle, MergedEntry } from './types';
+import { formatEnvVarName } from './keys';
 import { buildTree } from './tree';
 
 /** True when the node's children are numeric segments forming exactly 0..n-1 (in sorted order). */
@@ -46,15 +46,17 @@ export function toNestedJson(entries: MergedEntry[], valueOf: (e: MergedEntry) =
  * @param entries Merged entries.
  * @param valueOf Supplies the value to emit for an entry (e.g. applies masking).
  * @param separator Separator replacing `:` in names; defaults to `__`.
+ * @param style Optional key style that overrides the separator-based naming.
  * @returns Lines joined with `\n`, without a trailing newline.
  */
 export function toEnvLines(
   entries: MergedEntry[],
   valueOf: (e: MergedEntry) => string | null,
   separator = '__',
+  style?: KeyStyle,
 ): string {
   return entries
     .filter(e => e.value !== null)
-    .map(e => `${keyToEnvVarName(e.key, separator)}=${valueOf(e) ?? ''}`)
+    .map(e => `${formatEnvVarName(e.key, separator, style)}=${valueOf(e) ?? ''}`)
     .join('\n');
 }

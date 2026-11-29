@@ -1,4 +1,4 @@
-import type { Diagnostic, Layer } from './engine/types';
+import type { Diagnostic, KeyStyle, Layer } from './engine/types';
 
 /** A discovered project the provider can build configuration for. */
 export interface ProjectInfo {
@@ -38,6 +38,8 @@ export interface ProjectDescription {
   envVarSeparator: string;
   /** Glob patterns, relative to the project directory, of files whose changes should trigger a rebuild. */
   watchGlobs: string[];
+  /** Optional key rendering style for copy and env export; unset keeps the engine's `:` keys. */
+  keyStyle?: KeyStyle;
 }
 
 /** The result of building the ordered layers for one selection. */
