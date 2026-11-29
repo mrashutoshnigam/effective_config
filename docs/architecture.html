@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Effective Config Viewer architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1320px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1200px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · Effective Config Viewer</p>
+    <h1>How the merged configuration view is built</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 64 1200 656" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc">
+        <title id="architecture-title">How the merged configuration view is built</title>
+        <desc id="architecture-desc">The show command discovers projects through the ecosystem registry and opens a ConfigPanel, whose PanelSession turns provider layers read from project files into a merged, masked view that is posted to the webview, with file watchers triggering a rebuild.</desc>
+        <defs>
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+
+        <rect y="64" width="1200" height="656" fill="#f5f5f5"/>
+        <rect y="64" width="1200" height="656" fill="url(#dots)" opacity="0.55"/>
+
+        <!-- Zones (before arrows and nodes) -->
+        <rect x="480" y="296" width="480" height="120" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="820" y="300" width="132" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="886" y="309" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">NO VS CODE API</text>
+
+        <rect x="976" y="104" width="208" height="120" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="1024" y="108" width="112" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1080" y="117" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">WEBVIEW SANDBOX</text>
+
+        <!-- Arrows (behind nodes) -->
+        <!-- 1 command -> registry -->
+        <line x1="200" y1="168" x2="264" y2="168" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 2 registry -> panel -->
+        <line x1="440" y1="168" x2="504" y2="168" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 3 panel -> webview (postMessage) -->
+        <line x1="664" y1="156" x2="1000" y2="156" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- 4 webview -> panel (user actions) -->
+        <line x1="1000" y1="180" x2="664" y2="180" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <!-- 5 panel -> session (render) -->
+        <line x1="584" y1="200" x2="584" y2="328" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 6 session -> panel (view state) -->
+        <line x1="624" y1="328" x2="624" y2="200" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <!-- 7 provider -> session (ordered layers) -->
+        <line x1="584" y1="520" x2="584" y2="392" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 8 session -> merge engine (headline) -->
+        <line x1="664" y1="348" x2="776" y2="348" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <!-- 9 merge engine -> session (merged tree) -->
+        <line x1="776" y1="372" x2="664" y2="372" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <!-- 10 files -> readers -->
+        <line x1="200" y1="552" x2="264" y2="552" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 11 readers -> provider -->
+        <line x1="440" y1="552" x2="504" y2="552" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 12 files -> panel (file watchers) -->
+        <path d="M 120,520 V 248 Q 120,240 128,240 H 536 Q 544,240 544,232 V 200" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+        <!-- Arrow labels -->
+        <rect x="204" y="150" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="232" y="159" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DISCOVER</text>
+
+        <rect x="444" y="150" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="472" y="159" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PROJECT</text>
+
+        <rect x="788" y="138" width="88" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="832" y="147" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">POSTMESSAGE</text>
+
+        <rect x="784" y="186" width="96" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="832" y="195" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">USER ACTIONS</text>
+
+        <rect x="528" y="272" width="48" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="552" y="281" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">RENDER</text>
+
+        <rect x="632" y="248" width="80" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="672" y="257" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">VIEW STATE</text>
+
+        <rect x="592" y="448" width="100" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="642" y="457" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ORDERED LAYERS</text>
+
+        <rect x="700" y="330" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="720" y="339" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MERGE</text>
+
+        <rect x="676" y="378" width="88" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="720" y="387" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MERGED TREE</text>
+
+        <rect x="212" y="534" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="232" y="543" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">READ</text>
+
+        <rect x="448" y="534" width="48" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="472" y="543" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LAYERS</text>
+
+        <rect x="128" y="376" width="88" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="172" y="385" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FILE CHANGE</text>
+
+        <!-- Node: Show command (input) -->
+        <rect x="40" y="136" width="160" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="40" y="136" width="160" height="64" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="48" y="144" width="28" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+        <text x="62" y="153" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CMD</text>
+        <text x="120" y="172" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Show command</text>
+        <text x="120" y="188" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">effectiveConfig.show</text>
+
+        <!-- Node: Ecosystem registry -->
+        <rect x="264" y="136" width="176" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="264" y="136" width="176" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="272" y="144" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="286" y="153" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">REG</text>
+        <text x="352" y="172" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Ecosystem registry</text>
+        <text x="352" y="188" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">.NET · Node · Compose · Python</text>
+
+        <!-- Node: ConfigPanel -->
+        <rect x="504" y="136" width="160" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="504" y="136" width="160" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="512" y="144" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="528" y="153" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HOST</text>
+        <text x="584" y="172" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ConfigPanel</text>
+        <text x="584" y="188" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">webview · watchers</text>
+
+        <!-- Node: Webview (external) -->
+        <rect x="1000" y="136" width="160" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="1000" y="136" width="160" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="1008" y="144" width="20" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+        <text x="1018" y="153" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UI</text>
+        <text x="1080" y="172" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Webview</text>
+        <text x="1080" y="188" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">tree · flat · toolbar</text>
+
+        <!-- Node: PanelSession -->
+        <rect x="504" y="328" width="160" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="504" y="328" width="160" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="512" y="336" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="528" y="345" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CORE</text>
+        <text x="584" y="364" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">PanelSession</text>
+        <text x="584" y="380" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">selection · reveals</text>
+
+        <!-- Node: Merge engine (focal) -->
+        <rect x="776" y="328" width="160" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="776" y="328" width="160" height="64" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <rect x="784" y="336" width="40" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+        <text x="804" y="345" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ENGINE</text>
+        <text x="856" y="364" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Merge engine</text>
+        <text x="856" y="380" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">merge · mask · tree</text>
+
+        <!-- Node: Project files (store) -->
+        <rect x="40" y="520" width="160" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="40" y="520" width="160" height="64" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="48" y="528" width="20" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+        <text x="58" y="537" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FS</text>
+        <text x="120" y="556" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Project files</text>
+        <text x="120" y="572" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">appsettings · .env · yaml</text>
+
+        <!-- Node: Source readers -->
+        <rect x="264" y="520" width="176" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="264" y="520" width="176" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="272" y="528" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="286" y="537" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SRC</text>
+        <text x="352" y="556" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Source readers</text>
+        <text x="352" y="572" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">json · yaml · dotenv · os env</text>
+
+        <!-- Node: ConfigProvider -->
+        <rect x="504" y="520" width="160" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="504" y="520" width="160" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="512" y="528" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="528" y="537" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PROV</text>
+        <text x="584" y="556" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ConfigProvider</text>
+        <text x="584" y="572" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">describe · buildLayers</text>
+
+        <!-- Annotation callout -->
+        <text x="1160" y="256" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', serif" text-anchor="end">Secret values cross as null,</text>
+        <text x="1160" y="276" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', serif" text-anchor="end">revealed one key at a time.</text>
+
+        <!-- Legend strip -->
+        <line x1="40" y1="632" x2="1160" y2="632" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="652" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+
+        <rect x="40" y="664" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="60" y="672" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Focal / merge</text>
+
+        <rect x="164" y="664" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="184" y="672" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Component</text>
+
+        <rect x="276" y="664" width="14" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="296" y="672" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Files on disk</text>
+
+        <rect x="396" y="664" width="14" height="10" rx="2" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="416" y="672" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Webview UI</text>
+
+        <rect x="508" y="664" width="14" height="10" rx="2" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <text x="528" y="672" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Entry point</text>
+
+        <line x1="636" y1="669" x2="664" y2="669" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <text x="672" y="672" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Headline call</text>
+
+        <line x1="772" y1="669" x2="800" y2="669" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="808" y="672" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Webview message</text>
+
+        <line x1="920" y1="669" x2="948" y2="669" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="956" y="672" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Call / data</text>
+
+        <line x1="1048" y1="669" x2="1076" y2="669" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="1084" y="672" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Return / event</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
