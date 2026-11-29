@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
 import { memoryFs } from './support/memoryFs';
 import { findSpringProjects, ownsSpringFileName, readArtifactId } from '../../src/spring/projectDiscovery';
 
+/** Validates which build files become Spring projects, how they are named and which folders are ignored. */
 describe('findSpringProjects', () => {
   /**
    * A Maven build with an application file under `src/main/resources/` is a Spring project.
@@ -115,6 +118,7 @@ describe('findSpringProjects', () => {
   });
 });
 
+/** Validates reading the project's own artifactId from a pom: parent handling, comments, limits. */
 describe('readArtifactId', () => {
   /**
    * The project's own artifactId must be returned, not the one inside `<parent>`.
@@ -124,8 +128,36 @@ describe('readArtifactId', () => {
     expect(readArtifactId('<project><parent><groupId>g</groupId><artifactId>p</artifactId></parent><artifactId> child </artifactId></project>')).toBe('child');
     expect(readArtifactId('<project><parent><artifactId>p</artifactId></parent></project>')).toBeUndefined();
   });
+
+  /**
+   * Many unclosed `<parent>` tags must not cause quadratic scanning. Expected: 20,000 of them are
+   * processed in under 200 ms and the project's own artifactId is still found.
+   */
+  it('stays linear on many unclosed parent tags', () => {
+    const pom = `<project>${'<parent>'.repeat(20000)}<artifactId>x</artifactId></project>`;
+    const started = performance.now();
+    expect(readArtifactId(pom)).toBe('x');
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
+  /**
+   * Comments are removed before parents, so a commented-out `<parent>` or a `</parent>` inside a comment
+   * does not swallow the project's own artifactId. Expected: `me` in both cases.
+   */
+  it('handles commented-out parent tags', () => {
+    expect(readArtifactId('<project><!-- <parent><artifactId>old</artifactId></parent> --><artifactId>me</artifactId></project>')).toBe('me');
+    expect(readArtifactId('<project><parent><!-- </parent> --><artifactId>p</artifactId></parent><artifactId>me</artifactId></project>')).toBe('me');
+  });
+
+  /**
+   * A pom over 1 MiB is ignored. Expected: undefined, so discovery falls back to the directory name.
+   */
+  it('ignores poms over 1 MiB', () => {
+    expect(readArtifactId(`<project><artifactId>big</artifactId>${' '.repeat(1024 * 1024)}</project>`)).toBeUndefined();
+  });
 });
 
+/** Validates which file names the Spring ecosystem claims for watching and menus. */
 describe('ownsSpringFileName', () => {
   /**
    * Spring application/bootstrap configs and build files belong to a Spring project; other ecosystems' files do not.
@@ -137,6 +169,30 @@ describe('ownsSpringFileName', () => {
     }
     for (const n of ['appsettings.json', 'compose.yaml', 'application.json', 'applications.yml']) {
       expect(ownsSpringFileName(n), n).toBe(false);
+    }
+  });
+
+  /**
+   * The file-name rule is exactly Spring's `application(-profile)?.ext`, the same as the `package.json` menu
+   * `when` clauses. Expected: names with extra dots or text between the base name and the extension are rejected.
+   */
+  it('rejects names Spring would not load', () => {
+    for (const n of ['application-a.b.yml', 'application-.yml', 'applicationfoo.yml', 'application.dev.yml', 'bootstrap-x.test.properties']) {
+      expect(ownsSpringFileName(n), n).toBe(false);
+    }
+  });
+
+  /**
+   * The menu `when` regexes in `package.json` use the same file-name rule as {@link ownsSpringFileName}.
+   * Expected: both menus contain the tightened application and bootstrap patterns and no loose `application.*`.
+   */
+  it('keeps the package.json menu patterns in step', () => {
+    const pkg = JSON.parse(readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as { contributes: { menus: Record<string, Array<{ when: string }>> } };
+    for (const menu of ['explorer/context', 'editor/title']) {
+      const when = pkg.contributes.menus[menu][0].when;
+      expect(when).toContain('/^application(-[^.]+)?\\.(properties|ya?ml)$/i');
+      expect(when).toContain('/^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i');
+      expect(when).not.toContain('application.*');
     }
   });
 });

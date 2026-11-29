@@ -292,6 +292,30 @@ describe('loadConfigData content', () => {
   });
 
   /**
+   * Validates the legacy `spring.profiles` document key (before Spring Boot 2.4) and de-duplication. Expected:
+   * it is noted once even when set in two documents, `spring.config.import` set in two documents is noted once,
+   * and `spring.profiles.active` is not flagged.
+   */
+  it('notes the legacy spring.profiles key and each key only once', async () => {
+    const r = await load({
+      [`${R}/application.yml`]: 'spring.profiles: dev\nspring.config.import: a\nspring.profiles.active: x\n---\nspring:\n  profiles:\n    - qa\n  config:\n    import: b\n',
+    });
+    const infos = r.diagnostics.filter((d) => d.severity === 'info' && /not simulated/i.test(d.message)).map((d) => d.message.split(' ')[0]);
+    expect(infos.sort()).toEqual(['spring.config.import', 'spring.profiles']);
+  });
+
+  /**
+   * Validates that includes of several documents add up. Source: spring-boot `ConfigDataEnvironment.getIncludedProfiles`
+   * binds `spring.profiles.include` per contributor and does `result.addAll` into a `LinkedHashSet`, visiting
+   * contributors in priority order (highest first). Expected: a later (higher priority) document's include is
+   * listed before an earlier one's, and both are active.
+   */
+  it('adds includes of every ungated document, later documents first', async () => {
+    const r = await load({ [`${R}/application.yml`]: 'spring.profiles.include: a\n---\nspring.profiles.include: b\n' });
+    expect(r.active).toEqual(['b', 'a']);
+  });
+
+  /**
    * Validates watch paths. Expected: a missing profile file for the active profile is listed, as are the base files.
    */
   it('lists missing candidate files in watchPaths', async () => {
@@ -301,6 +325,23 @@ describe('loadConfigData content', () => {
     expect(w).toContain(`/p/${R}/application.yml`);
     expect(w).toContain('/p/config/application-dev.yaml');
     expect(w).toContain(`/p/${R}/bootstrap-dev.yml`);
+  });
+});
+
+/** Validates that a profile name can never select a file outside the config locations. */
+describe('loadConfigData profile name safety', () => {
+  /**
+   * Selecting `../../secret` must not read `secret.properties` next to the config files (the path a naive
+   * `application-${profile}.properties` join would normalize to). Expected: no layer from that file, it is
+   * not watched, and an `invalid profile name` warning is reported without quoting the name.
+   */
+  it('does not read files for a traversal profile name', async () => {
+    const r = await load({ [`${R}/application.properties`]: 'a=1\n', [`${R}/secret.properties`]: 'leak=1\n' }, ['../../secret']);
+    expect(r.layers.flatMap((l) => l.entries.map((e) => e.value))).toEqual(['1']);
+    expect(r.watchPaths.some((w) => w.includes('secret'))).toBe(false);
+    const warning = r.diagnostics.find((d) => d.severity === 'warning');
+    expect(warning?.message).toMatch(/invalid profile name/i);
+    expect(warning?.message).not.toContain('secret');
   });
 });
 
@@ -319,6 +360,21 @@ describe('describeConfigData', () => {
     const d = await describeConfigData({ fs: memoryFs(files), projectDir: '/p', workingDir: '/p' });
     expect(d.profiles).toEqual(['common', 'default', 'dev', 'local']);
     expect(d.baseActive).toBe('local');
+  });
+
+  /**
+   * Validates on-profile values inside profile files. Expected: a single-name `on-profile` in a document of
+   * `application-dev.yml` or `bootstrap-qa.properties` is listed too, a multi-name expression is not, and
+   * such a document does not set `baseActive`.
+   */
+  it('collects on-profile values from profile-specific files', async () => {
+    const files = {
+      [`/p/${R}/application-dev.yml`]: 'a: 1\n---\nspring.config.activate.on-profile: cloud\nb: 1\n---\nspring.config.activate.on-profile: "x & y"\nspring.profiles.active: nope\nc: 1',
+      [`/p/${R}/bootstrap-qa.properties`]: 'a=1\n#---\nspring.config.activate.on-profile=edge\nb=1',
+    };
+    const d = await describeConfigData({ fs: memoryFs(files), projectDir: '/p', workingDir: '/p' });
+    expect(d.profiles).toEqual(['cloud', 'default', 'dev', 'edge', 'qa']);
+    expect(d.baseActive).toBeUndefined();
   });
 
   /**

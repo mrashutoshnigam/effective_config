@@ -39,7 +39,7 @@ function expandVars(value: string, ctx: LaunchContext): string {
   return value
     .split('${workspaceFolder}').join(ctx.workspaceFolder)
     .split('${workspaceFolderBasename}').join(path.basename(ctx.workspaceFolder))
-    .replace(/\$\{env:([^}]*)\}/g, (_m, name: string) => ctx.osEnv[name] ?? '');
+    .replace(/\$\{env:([^}]*)\}/g, (_m, name: string) => (Object.hasOwn(ctx.osEnv, name) ? ctx.osEnv[name] : ''));
 }
 
 /**
@@ -123,8 +123,19 @@ export function parseJavaLaunchConfigs(
   ctx: LaunchContext,
 ): { configs: JavaLaunchConfig[]; diagnostics: Diagnostic[] } {
   text = stripBom(text);
+  /**
+   * Converts a character offset into a source location of the launch file.
+   * @param offset 0-based character offset in the text.
+   * @returns The location.
+   */
   const loc = (offset: number): SourceLocation => ({ filePath, ...getLineCol(text, offset) });
-  const fail = (message: string, offset: number): { configs: JavaLaunchConfig[]; diagnostics: Diagnostic[] } =>
+  /**
+   * Builds the result for an unreadable file: no configurations and one error.
+   * @param message Error message.
+   * @param offset Character offset the error points at.
+   * @returns The failed result.
+   */
+  const fail =(message: string, offset: number): { configs: JavaLaunchConfig[]; diagnostics: Diagnostic[] } =>
     ({ configs: [], diagnostics: [{ severity: 'error', message, location: loc(offset) }] });
 
   if (text.trim() === '') {
@@ -208,8 +219,18 @@ export function configAppliesTo(config: JavaLaunchConfig, project: { name: strin
     return true;
   }
   if (config.cwd !== undefined) {
+    /**
+     * Normalizes a path for comparison, ignoring case on win32.
+     * @param p Path to normalize.
+     * @returns The normalized path.
+     */
     const norm = (p: string): string => (process.platform === 'win32' ? path.normalize(p).toLowerCase() : path.normalize(p));
-    const strip = (p: string): string => p.replace(/[\\/]+$/, '');
+    /**
+     * Removes trailing separators.
+     * @param p Path to strip.
+     * @returns The path without trailing separators.
+     */
+    const strip =(p: string): string => p.replace(/[\\/]+$/, '');
     return strip(norm(config.cwd)) === strip(norm(project.dir));
   }
   return false;

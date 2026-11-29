@@ -14,9 +14,11 @@ import * as path from 'node:path';
 import type { Diagnostic, Layer, LayerEntry, SourceLocation } from '../engine/types';
 import type { FileSystem } from '../sources/fileSystem';
 import { parseYamlLayer } from '../sources/yamlLayer';
+import { CLASSPATH_ROOT, CONFIG_EXTENSIONS as EXTENSIONS, CONFIG_FOLDER, CONFIG_NAMES as NAMES, PROFILE_CONFIG_FILE } from './locations';
 import { matchesProfiles, parseProfileList, resolveProfiles } from './profiles';
 import { parseProperties } from './properties';
-import { canonicalKey, parsePropertyName, yamlKeyToSegments, type SpringKeyRegistry } from './springKeys';
+import { canonicalKey, INDEX_PATTERN, parsePropertyName, yamlKeyToSegments, type SpringKeyRegistry } from './springKeys';
+import { unsimulatedPropertyKey } from './unsimulated';
 
 /** Inputs of {@link loadConfigData}. */
 export interface ConfigDataOptions {
@@ -28,6 +30,12 @@ export interface ConfigDataOptions {
   workingDir: string;
   /** Hands out display keys; keys are registered in layer order, lowest first. */
   registry: SpringKeyRegistry;
+  /**
+   * `spring.profiles.include` profiles from the sources above the config files (command line, system
+   * properties, environment), highest priority first. Spring adds the includes of every source
+   * (`ConfigDataEnvironment.getIncludedProfiles`), so they come before the files' own includes.
+   */
+  externalIncludes?: string[];
 }
 
 /** Result of {@link loadConfigData}. */
@@ -40,13 +48,9 @@ export interface ConfigDataResult {
   diagnostics: Diagnostic[];
   /** Every candidate file for these profiles, existing or not. */
   watchPaths: string[];
+  /** Display names of the unsimulated keys already noted in {@link diagnostics}, one note per key. */
+  notedKeys: string[];
 }
-
-/** File extensions, lowest priority first (`.properties` wins over `.yml` over `.yaml`). */
-const EXTENSIONS = ['yaml', 'yml', 'properties'] as const;
-
-/** Config names, lowest priority first: Spring Cloud's bootstrap context is the parent of the application. */
-const NAMES = ['bootstrap', 'application'] as const;
 
 /** Canonical key of the profile gate of a document. */
 const ON_PROFILE = 'spring:config:activate:onprofile';
@@ -56,14 +60,6 @@ const PROFILE_KEYS: ReadonlyArray<readonly [string, string]> = [
   ['spring:profiles:active', 'spring.profiles.active'],
   ['spring:profiles:include', 'spring.profiles.include'],
   ['spring:profiles:default', 'spring.profiles.default'],
-];
-
-/** Keys that redirect config data loading, which this simulation does not follow. */
-const UNSIMULATED_KEYS: ReadonlyArray<readonly [string, string]> = [
-  ['spring:config:import', 'spring.config.import'],
-  ['spring:config:location', 'spring.config.location'],
-  ['spring:config:additionallocation', 'spring.config.additional-location'],
-  ['spring:config:name', 'spring.config.name'],
 ];
 
 /** One property of a document, before key registration. */
@@ -125,13 +121,13 @@ function isUnder(canonical: string, prefix: string): boolean {
  * @returns The classpath group, then the file group (wildcard folders expanded in sorted order).
  */
 async function locationGroups(options: DescribeOptions): Promise<LocationGroup[]> {
-  const resources = path.join(options.projectDir, 'src', 'main', 'resources');
-  const config = path.join(options.workingDir, 'config');
+  const resources = path.join(options.projectDir, ...CLASSPATH_ROOT);
+  const config = path.join(options.workingDir, CONFIG_FOLDER);
   const names = (await options.fs.listDir(config))
     .filter((n) => !/\.(properties|ya?ml|xml)$/i.test(n))
     .sort();
   return [
-    { dirs: [resources, path.join(resources, 'config')] },
+    { dirs: [resources, path.join(resources, CONFIG_FOLDER)] },
     { dirs: [options.workingDir, config, ...names.map((n) => path.join(config, n))] },
   ];
 }
@@ -195,7 +191,7 @@ function listValue(merged: Map<string, RawEntry>, prefix: string): string[] {
   const scalar = merged.get(prefix);
   if (scalar?.value) out.push(...parseProfileList(scalar.value));
   const indexed = [...merged.entries()]
-    .map(([key, e]) => ({ key, e, n: /^\d+$/.test(key.slice(prefix.length + 1)) ? Number(key.slice(prefix.length + 1)) : -1 }))
+    .map(([key, e]) => ({ key, e, n: INDEX_PATTERN.test(key.slice(prefix.length + 1)) ? Number(key.slice(prefix.length + 1)) : -1 }))
     .filter(({ key, n }) => key.startsWith(`${prefix}:`) && n >= 0)
     .sort((a, b) => a.n - b.n);
   for (const { e } of indexed) out.push(...parseProfileList(e.value ?? ''));
@@ -226,7 +222,7 @@ function groupsOf(merged: Map<string, RawEntry>): Record<string, string[]> {
     if (!canonical.startsWith('spring:profiles:group:')) continue;
     const rest = e.segments.slice(3);
     const last = rest[rest.length - 1];
-    const indexed = rest.length > 1 && /^\d+$/.test(last);
+    const indexed = rest.length > 1 && INDEX_PATTERN.test(last);
     const name = (indexed ? rest.slice(0, -1) : rest).join('.');
     const list = byName.get(name) ?? [];
     list.push({ n: indexed ? Number(last) : -1, items: parseProfileList(e.value ?? '') });
@@ -251,6 +247,11 @@ export async function loadConfigData(options: ConfigDataOptions, selected: strin
   const groups = await locationGroups(options);
   const files = new Map<string, ParsedFile | undefined>();
   const watch = new Set<string>();
+  /**
+   * Reads and parses a config file once, recording it as watched and collecting its diagnostics.
+   * @param abs Absolute file path.
+   * @returns The parsed file, or undefined when it does not exist.
+   */
   const read = async (abs: string): Promise<ParsedFile | undefined> => {
     watch.add(abs);
     if (!files.has(abs)) {
@@ -275,7 +276,11 @@ export async function loadConfigData(options: ConfigDataOptions, selected: strin
   const defaults = listValue(merged, 'spring:profiles:default');
   const resolved = resolveProfiles({
     selected,
-    includes: listValue(merged, 'spring:profiles:include'),
+    includes: [
+      ...(options.externalIncludes ?? []),
+      // One contributor per document, highest priority (latest) first.
+      ...[...ungated].reverse().flatMap((doc) => listValue(mergeEntries([doc]), 'spring:profiles:include')),
+    ],
     groups: groupsOf(merged),
     defaultProfiles: defaults.length > 0 ? defaults : ['default'],
   });
@@ -323,10 +328,10 @@ export async function loadConfigData(options: ConfigDataOptions, selected: strin
         diagnostics.push({ severity: 'error', message: `${invalid[1]} is invalid in a profile-specific document and is ignored`, location: e.location });
         continue;
       }
-      const redirect = UNSIMULATED_KEYS.find(([prefix]) => isUnder(canonical, prefix));
-      if (redirect !== undefined && !noted.has(`${doc.abs}#${doc.index}#${redirect[0]}`)) {
-        noted.add(`${doc.abs}#${doc.index}#${redirect[0]}`);
-        diagnostics.push({ severity: 'info', message: `${redirect[1]} is not simulated; the files it points to are not loaded`, location: e.location });
+      const unsimulated = unsimulatedPropertyKey(e.segments, true);
+      if (unsimulated !== undefined && !noted.has(unsimulated.display)) {
+        noted.add(unsimulated.display);
+        diagnostics.push({ severity: 'info', message: unsimulated.message, location: e.location });
       }
       entries.push({ key: registry.register(e.segments), value: e.value, location: e.location });
     }
@@ -341,7 +346,7 @@ export async function loadConfigData(options: ConfigDataOptions, selected: strin
     });
   }
 
-  return { layers, active, diagnostics, watchPaths: [...watch] };
+  return { layers, active, diagnostics, watchPaths: [...watch], notedKeys: [...noted] };
 }
 
 /**
@@ -354,19 +359,23 @@ export async function describeConfigData(options: DescribeOptions): Promise<{ pr
   const groups = await locationGroups(options);
   const profiles = new Set<string>(['default']);
   const base: ConfigDoc[] = [];
-  const pattern = /^(?:application|bootstrap)-(.+)\.(?:properties|ya?ml)$/i;
+  /** Documents of profile-specific files; only their `on-profile` names are read. */
+  const gated: ConfigDoc[] = [];
   for (const group of groups) {
     for (const dir of group.dirs) {
       for (const file of await options.fs.listDir(dir)) {
-        const m = pattern.exec(file);
-        if (m) profiles.add(m[1]);
+        const m = PROFILE_CONFIG_FILE.exec(file);
+        if (m) {
+          profiles.add(m[1]);
+          gated.push(...((await readConfigFile(options.fs, options.projectDir, path.join(dir, file)))?.docs ?? []));
+        }
       }
     }
     for (const name of NAMES) {
       for (const abs of candidates(group, name)) base.push(...((await readConfigFile(options.fs, options.projectDir, abs))?.docs ?? []));
     }
   }
-  for (const doc of base) {
+  for (const doc of [...base, ...gated]) {
     const expression = doc.gate?.expression.trim();
     if (expression && /^[^\s!&|(),]+$/.test(expression)) profiles.add(expression);
   }

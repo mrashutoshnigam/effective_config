@@ -63,13 +63,13 @@
       "explorer/context": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application.*\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap.*\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i"
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i"
         }
       ],
       "editor/title": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application.*\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap.*\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i",
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i",
           "group": "navigation"
         }
       ],

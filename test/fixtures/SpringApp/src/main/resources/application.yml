@@ -2,6 +2,7 @@ spring:
   application:
     name: spring-app
   profiles:
+    include: cache
     group:
       dev: db
   app:

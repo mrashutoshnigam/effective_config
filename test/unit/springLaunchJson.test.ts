@@ -3,9 +3,14 @@ import * as path from 'node:path';
 import { parseJavaLaunchConfigs, configProfiles, configAppliesTo } from '../../src/spring/launchJson';
 import type { JavaLaunchConfig } from '../../src/spring/launchJson';
 
+/** Path recorded in diagnostics of the parsed launch file. */
 const FILE = '/ws/.vscode/launch.json';
+
+/** Workspace folder of the tests, in the platform's path form. */
 const ROOT = path.resolve('/ws');
-const CTX = { workspaceFolder: ROOT, osEnv: { HOME: '/home/u' } };
+
+/** Expansion context: the workspace folder and an OS environment with only `HOME`. */
+const CTX ={ workspaceFolder: ROOT, osEnv: { HOME: '/home/u' } };
 
 /** Builds a minimal configuration for the pure-function tests. */
 function cfg(over: Partial<JavaLaunchConfig>): JavaLaunchConfig {
@@ -61,6 +66,14 @@ describe('parseJavaLaunchConfigs', () => {
     expect(c.env).toEqual({ A: 'ws-/home/u' });
     expect(c.systemProperties).toEqual({ p: ROOT });
     expect(c.commandLine).toEqual({ h: '/home/u' });
+  });
+
+  /**
+   * `${env:NAME}` reads only own properties of the OS environment. Expected: `${env:constructor}` (an
+   * inherited Object member) expands to the empty string, not to a function's source text.
+   */
+  it('does not read inherited properties for ${env:NAME}', () => {
+    expect(parseOne({ env: { A: '[${env:constructor}][${env:__proto__}]' } }).env).toEqual({ A: '[][]' });
   });
 
   /** Relative cwd and envFile resolve against the workspace folder. */

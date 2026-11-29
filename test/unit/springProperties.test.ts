@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { parseProperties } from '../../src/spring/properties';
 
+/** Path recorded in the locations of parsed properties. */
 const P = '/p/application.properties';
+
 /** Parses `text` and returns the entries of the first document. */
 const first = (text: string) => parseProperties(text, P).documents[0];
 

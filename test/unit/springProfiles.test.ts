@@ -125,6 +125,21 @@ describe('multi-profile ordering', () => {
     expect(r.diagnostics).toContainEqual({ severity: 'info', message: 'Active profiles: dev' });
   });
 
+  /**
+   * Profile names that could escape the config directory when interpolated into a file name (path
+   * separators, `..`, NUL, drive colon) are dropped with one warning that never quotes the name; valid
+   * names are kept.
+   */
+  it('drops path-like profile names with a warning that does not quote them', () => {
+    const r = resolveProfiles(inputs({
+      selected: ['../../secret', 'a/b', 'a\\b', 'c:d', 'nul\0x', 'ok'],
+      groups: { ok: ['..'] },
+    }));
+    expect(r.active).toEqual(['ok']);
+    const warnings = r.diagnostics.filter((d) => d.severity === 'warning');
+    expect(warnings).toEqual([{ severity: 'warning', message: 'Ignored an invalid profile name' }]);
+  });
+
   /** A very large group fan-out stays bounded and does not hang. */
   it('bounds expansion', () => {
     const members = Array.from({ length: 5000 }, (_, i) => `p${i}`);

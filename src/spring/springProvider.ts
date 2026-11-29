@@ -2,12 +2,14 @@ import * as path from 'node:path';
 import { mergeLayers } from '../engine/merge';
 import type { Diagnostic, Layer, LayerEntry } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
-import { parseDotenv } from '../sources/dotenv';
+import { parseDotenv, type DotenvEntry } from '../sources/dotenv';
 import type { FileSystem } from '../sources/fileSystem';
 import { describeConfigData, loadConfigData } from './configData';
 import { configAppliesTo, configProfiles, parseJavaLaunchConfigs, type JavaLaunchConfig } from './launchJson';
 import { resolvePlaceholders } from './placeholders';
+import { WATCH_GLOBS } from './locations';
 import { parseProfileList } from './profiles';
+import { unsimulatedEnvKey, unsimulatedPropertyKey, type UnsimulatedKey } from './unsimulated';
 import { parsePropertyName, SpringKeyRegistry } from './springKeys';
 
 /** Construction options of {@link SpringProvider}. */
@@ -23,13 +25,19 @@ export interface SpringProviderOptions {
 /** Merge label shown in the panel. */
 const MERGE_LABEL = 'Simulated — Spring Boot 2.4+ default config data order';
 
-/** Files whose changes rebuild the panel, relative to the project directory. */
-const WATCH_GLOBS: readonly string[] = [
-  'src/main/resources/**/application*.{properties,yml,yaml}',
-  'src/main/resources/**/bootstrap*.{properties,yml,yaml}',
-  'application*.{properties,yml,yaml}',
-  'config/**/application*.{properties,yml,yaml}',
-];
+/**
+ * Builds a non-sensitive layer whose id equals its kind.
+ * @param kind Layer kind, also used as the id.
+ * @param label Label shown in the panel.
+ * @param entries The layer's entries.
+ * @returns The layer.
+ */
+function layer(kind: string, label: string, entries: LayerEntry[]): Layer {
+  return { id: kind, label, kind, sensitive: false, entries };
+}
+
+/** Matches environment variables Spring reads for itself (`SPRING_*`), which are always shown. */
+const SPRING_ENV_VAR = /^SPRING_/i;
 
 /** JVM properties a placeholder may name that this simulation does not provide. */
 const JVM_PROPERTY = /^(?:user|java|os|file)\.|^line\.separator$/;
@@ -42,6 +50,14 @@ interface LaunchInfo {
   configs: JavaLaunchConfig[];
   /** Parse problems. */
   diagnostics: Diagnostic[];
+}
+
+/** A parsed `envFile` of a launch configuration. */
+interface EnvFile {
+  /** Absolute path of the file. */
+  path: string;
+  /** Assignments in source order. */
+  entries: DotenvEntry[];
 }
 
 /**
@@ -116,9 +132,18 @@ export class SpringProvider implements ConfigProvider {
       }
     }
 
+    const envFile = config === undefined ? undefined : await this.readEnvFile(config, diagnostics, watchPaths);
+    const externalIncludes = this.externalValues(config, envFile, 'spring.profiles.include', 'SPRING_PROFILES_INCLUDE').flatMap(parseProfileList);
+
     const registry = new SpringKeyRegistry();
     const data = await loadConfigData(
-      { fs, projectDir: project.dir, workingDir: config?.cwd ?? project.dir, registry },
+      {
+        fs,
+        projectDir: project.dir,
+        workingDir: config?.cwd ?? project.dir,
+        registry,
+        externalIncludes,
+      },
       parseProfileList(selection.environment),
     );
     diagnostics.push(...data.diagnostics);
@@ -128,9 +153,9 @@ export class SpringProvider implements ConfigProvider {
     const osLayer = this.osLayer(registry);
     layers.push(osLayer);
     if (config) {
-      layers.push(...(await this.launchLayers(config, registry, diagnostics, watchPaths)));
+      layers.push(...this.launchLayers(config, envFile, registry));
     }
-    this.noteApplicationJson(config, diagnostics);
+    this.noteUnsimulated(config, envFile, new Set(data.notedKeys), diagnostics);
     this.resolveAll(layers, registry, osLayer, diagnostics);
 
     return { layers: layers.filter((l) => l.entries.length > 0), diagnostics, watchPaths };
@@ -144,79 +169,101 @@ export class SpringProvider implements ConfigProvider {
    */
   private osLayer(registry: SpringKeyRegistry): Layer {
     const relevant = Object.entries(this.options.osEnv)
-      .filter(([name]) => registry.matchEnvVar(name) !== undefined || registry.sharesTopLevel(name) || /^SPRING_/i.test(name));
-    return {
-      id: 'envOs',
-      label: 'Environment (OS)',
-      kind: 'envOs',
-      sensitive: false,
-      entries: relevant.map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })),
-    };
+      .filter(([name]) => registry.matchEnvVar(name) !== undefined || registry.sharesTopLevel(name) || SPRING_ENV_VAR.test(name));
+    return layer('envOs', 'Environment (OS)', relevant.map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })));
+  }
+
+  /**
+   * Reads and parses the `envFile` of a launch configuration.
+   * @param config Selected configuration.
+   * @param diagnostics Receives a warning for a missing file and the parser's problems.
+   * @param watchPaths Receives the env file path.
+   * @returns The parsed file, or undefined when the configuration has none or it is missing.
+   */
+  private async readEnvFile(config: JavaLaunchConfig, diagnostics: Diagnostic[], watchPaths: string[]): Promise<EnvFile | undefined> {
+    if (config.envFile === undefined) {
+      return undefined;
+    }
+    watchPaths.push(config.envFile);
+    const text = await this.options.fs.readFile(config.envFile);
+    if (text === undefined) {
+      diagnostics.push({ severity: 'warning', message: `envFile not found: ${config.envFile}` });
+      return undefined;
+    }
+    const parsed = parseDotenv(text, config.envFile);
+    diagnostics.push(...parsed.diagnostics);
+    return { path: config.envFile, entries: parsed.entries };
+  }
+
+  /**
+   * Reads a Spring property from every source outside the config files, in Spring's precedence order
+   * (highest first): command line, system properties, launch `env`, `envFile`, OS environment.
+   * @param config Selected configuration, if any.
+   * @param envFile Its parsed `envFile`, if any.
+   * @param property Property name, e.g. `spring.profiles.include`.
+   * @param envName Its environment variable form, e.g. `SPRING_PROFILES_INCLUDE`.
+   * @returns The values of the sources that set it, highest priority first.
+   */
+  private externalValues(config: JavaLaunchConfig | undefined, envFile: EnvFile | undefined, property: string, envName: string): string[] {
+    const fromFile = envFile?.entries.filter((e) => e.name === envName).pop()?.value;
+    const { osEnv } = this.options;
+    return [
+      config?.commandLine[property],
+      config?.systemProperties[property],
+      config?.env[envName],
+      fromFile,
+      Object.hasOwn(osEnv, envName) ? osEnv[envName] : undefined,
+    ].filter((v): v is string => v !== undefined);
   }
 
   /**
    * Builds the layers of a launch configuration, lowest priority first: `envFile`, `env`, system
    * properties, command line. Empty ones are dropped by the caller.
    * @param config Selected configuration.
+   * @param envFile Its parsed `envFile`, if any.
    * @param registry Key registry.
-   * @param diagnostics Receives problems reading the env file.
-   * @param watchPaths Receives the env file path.
    * @returns The layers.
    */
-  private async launchLayers(config: JavaLaunchConfig, registry: SpringKeyRegistry, diagnostics: Diagnostic[], watchPaths: string[]): Promise<Layer[]> {
+  private launchLayers(config: JavaLaunchConfig, envFile: EnvFile | undefined, registry: SpringKeyRegistry): Layer[] {
     const layers: Layer[] = [];
-    if (config.envFile !== undefined) {
-      watchPaths.push(config.envFile);
-      const text = await this.options.fs.readFile(config.envFile);
-      if (text === undefined) {
-        diagnostics.push({ severity: 'warning', message: `envFile not found: ${config.envFile}` });
-      } else {
-        const parsed = parseDotenv(text, config.envFile);
-        diagnostics.push(...parsed.diagnostics);
-        layers.push({
-          id: 'envFile',
-          label: `Env file (launch.json: ${config.name})`,
-          kind: 'envFile',
-          sensitive: path.basename(config.envFile).toLowerCase().includes('secret'),
-          filePath: config.envFile,
-          entries: parsed.entries.map((e): LayerEntry => ({ key: registry.envVarKey(e.name), value: e.value, location: e.location })),
-        });
-      }
+    if (envFile !== undefined) {
+      layers.push({
+        ...layer('envFile', `Env file (launch.json: ${config.name})`, envFile.entries.map((e): LayerEntry => ({ key: registry.envVarKey(e.name), value: e.value, location: e.location }))),
+        sensitive: path.basename(envFile.path).toLowerCase().includes('secret'),
+        filePath: envFile.path,
+      });
     }
     layers.push(
-      {
-        id: 'envProfile',
-        label: `Environment (launch.json: ${config.name})`,
-        kind: 'envProfile',
-        sensitive: false,
-        entries: Object.entries(config.env).map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })),
-      },
-      {
-        id: 'systemProperties',
-        label: `System properties (${config.name})`,
-        kind: 'systemProperties',
-        sensitive: false,
-        entries: Object.entries(config.systemProperties).map(([k, value]): LayerEntry => ({ key: registry.register(parsePropertyName(k)), value })),
-      },
-      {
-        id: 'commandLine',
-        label: `Command line (${config.name})`,
-        kind: 'commandLine',
-        sensitive: false,
-        entries: Object.entries(config.commandLine).map(([k, value]): LayerEntry => ({ key: registry.register(parsePropertyName(k)), value })),
-      },
+      layer('envProfile', `Environment (launch.json: ${config.name})`, Object.entries(config.env).map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value }))),
+      layer('systemProperties', `System properties (${config.name})`, Object.entries(config.systemProperties).map(([k, value]): LayerEntry => ({ key: registry.register(parsePropertyName(k)), value }))),
+      layer('commandLine', `Command line (${config.name})`, Object.entries(config.commandLine).map(([k, value]): LayerEntry => ({ key: registry.register(parsePropertyName(k)), value }))),
     );
     return layers;
   }
 
   /**
-   * Adds an info when `SPRING_APPLICATION_JSON` is set, because its JSON is not read.
-   * @param config Selected configuration, whose `env` may also set it.
-   * @param diagnostics Receives the note.
+   * Adds one info per key this simulation does not follow (`spring.config.*`, legacy `spring.profiles`,
+   * `SPRING_APPLICATION_JSON`) that is set outside the config files: OS environment, launch `env`,
+   * `envFile`, system properties or command line. Keys already noted for a config file are skipped, so each
+   * key is noted once overall; messages never quote values.
+   * @param config Selected configuration, if any.
+   * @param envFile Its parsed `envFile`, if any.
+   * @param noted Display names already noted; extended with the new ones.
+   * @param diagnostics Receives the notes.
    */
-  private noteApplicationJson(config: JavaLaunchConfig | undefined, diagnostics: Diagnostic[]): void {
-    if (this.options.osEnv.SPRING_APPLICATION_JSON !== undefined || config?.env.SPRING_APPLICATION_JSON !== undefined) {
-      diagnostics.push({ severity: 'info', message: 'SPRING_APPLICATION_JSON is not simulated; its properties are not shown' });
+  private noteUnsimulated(config: JavaLaunchConfig | undefined, envFile: EnvFile | undefined, noted: Set<string>, diagnostics: Diagnostic[]): void {
+    const found: Array<UnsimulatedKey | undefined> = [
+      ...Object.keys(this.options.osEnv).map(unsimulatedEnvKey),
+      ...Object.keys(config?.env ?? {}).map(unsimulatedEnvKey),
+      ...(envFile?.entries ?? []).map((e) => unsimulatedEnvKey(e.name)),
+      ...Object.keys(config?.systemProperties ?? {}).map((k) => unsimulatedPropertyKey(parsePropertyName(k))),
+      ...Object.keys(config?.commandLine ?? {}).map((k) => unsimulatedPropertyKey(parsePropertyName(k))),
+    ];
+    for (const key of found) {
+      if (key !== undefined && !noted.has(key.display)) {
+        noted.add(key.display);
+        diagnostics.push({ severity: 'info', message: key.message });
+      }
     }
   }
 
@@ -233,6 +280,9 @@ export class SpringProvider implements ConfigProvider {
     const merged = mergeLayers(layers, []);
     const byKey = new Map(merged.map((m) => [m.key.toLowerCase(), m]));
     const { osEnv } = this.options;
+    const osKeys = new Set(osLayer.entries.map((e) => e.key.toLowerCase()));
+    /** Last entry index per lower-cased key, for each layer; built once instead of scanning per placeholder. */
+    const lastIndex = layers.map((layer) => new Map(layer.entries.map((e, i) => [e.key.toLowerCase(), i])));
     /**
      * Looks a placeholder name up in the merged result, then in the unfiltered OS environment.
      * @param name Placeholder name.
@@ -249,7 +299,8 @@ export class SpringProvider implements ConfigProvider {
         return undefined;
       }
       const key = registry.envVarKey(name);
-      if (!osLayer.entries.some((e) => e.key.toLowerCase() === key.toLowerCase())) {
+      if (!osKeys.has(key.toLowerCase())) {
+        osKeys.add(key.toLowerCase());
         osLayer.entries.push({ key, value: raw });
       }
       return { value: raw, key };
@@ -280,7 +331,7 @@ export class SpringProvider implements ConfigProvider {
         diagnostics.push({ severity: 'info', message: `A JVM system property read by '${entry.key}' is not simulated`, location });
       }
       const layer = layers[entry.winner.layerIndex];
-      const at = layer.entries.map((e) => e.key.toLowerCase()).lastIndexOf(entry.key.toLowerCase());
+      const at = lastIndex[entry.winner.layerIndex].get(entry.key.toLowerCase())!;
       const written = layer.entries[at];
       layer.entries[at] = {
         ...written,

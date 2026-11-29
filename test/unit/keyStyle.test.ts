@@ -11,6 +11,7 @@ function entry(key: string, value: string | null = 'x'): MergedEntry {
   return { key, value, sensitive: false } as unknown as MergedEntry;
 }
 
+/** Validates display of engine keys as property paths in the spring key style. */
 describe('formatKeyPath', () => {
   /**
    * Validates the spring style: `:` becomes `.` and numeric segments become `[n]`.
@@ -30,6 +31,7 @@ describe('formatKeyPath', () => {
   });
 });
 
+/** Validates environment variable names derived from engine keys in the spring key style. */
 describe('formatEnvVarName', () => {
   /**
    * Validates Spring's env form: upper-case, `_` joined, dashes removed.
@@ -49,7 +51,9 @@ describe('formatEnvVarName', () => {
   });
 });
 
+/** Validates that copying a key path or env var name honors the key style. */
 describe('copyText with keyStyle', () => {
+  /** One entry with an indexed key. */
   const entries = [entry('my:list:0:name')];
 
   /**
@@ -71,6 +75,7 @@ describe('copyText with keyStyle', () => {
   });
 });
 
+/** Validates that env export honors the key style. */
 describe('toEnvLines with keyStyle', () => {
   /**
    * Validates env export in spring style.
@@ -81,6 +86,7 @@ describe('toEnvLines with keyStyle', () => {
   });
 });
 
+/** Validates that a panel session copies keys in the style its provider's description asks for. */
 describe('PanelSession with keyStyle', () => {
   /** Description carrying `keyStyle: 'spring'`. */
   const description: ProjectDescription = {
@@ -88,14 +94,17 @@ describe('PanelSession with keyStyle', () => {
     defaultSelection: { profile: 'p', environment: 'e' },
     mergeLabel: 'l', envVarSeparator: '_', watchGlobs: [], keyStyle: 'spring',
   };
+  /** One layer with an indexed key, so the Spring and default key styles differ. */
   const layer: Layer = {
     id: 'l', label: 'l', kind: 'json', sensitive: false, filePath: '/l',
     entries: [{ key: 'my:list:0:name', value: 'v', location: { filePath: '/l', line: 0, column: 0 } }],
   };
+  /** Stub provider returning the description and layer above. */
   const provider: ConfigProvider = {
     async describe() { return description; },
     async buildLayers(): Promise<LayerBuild> { return { layers: [layer], diagnostics: [], watchPaths: [] }; },
   } as unknown as ConfigProvider;
+  /** The project the session opens. */
   const info: ProjectInfo = { id: 'a', name: 'a', dir: '/a', projectFile: '/a/x', kind: 'spring' };
 
   /**
