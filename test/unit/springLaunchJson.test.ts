@@ -63,6 +63,14 @@ describe('parseJavaLaunchConfigs', () => {
     expect(c.commandLine).toEqual({ h: '/home/u' });
   });
 
+  /**
+   * `${env:NAME}` reads only own properties of the OS environment. Expected: `${env:constructor}` (an
+   * inherited Object member) expands to the empty string, not to a function's source text.
+   */
+  it('does not read inherited properties for ${env:NAME}', () => {
+    expect(parseOne({ env: { A: '[${env:constructor}][${env:__proto__}]' } }).env).toEqual({ A: '[][]' });
+  });
+
   /** Relative cwd and envFile resolve against the workspace folder. */
   it('resolves relative cwd and envFile against the workspace folder', () => {
     const c = parseOne({ cwd: 'svc', envFile: '${workspaceFolder}/.env' });

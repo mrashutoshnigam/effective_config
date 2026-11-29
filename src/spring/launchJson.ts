@@ -39,7 +39,7 @@ function expandVars(value: string, ctx: LaunchContext): string {
   return value
     .split('${workspaceFolder}').join(ctx.workspaceFolder)
     .split('${workspaceFolderBasename}').join(path.basename(ctx.workspaceFolder))
-    .replace(/\$\{env:([^}]*)\}/g, (_m, name: string) => ctx.osEnv[name] ?? '');
+    .replace(/\$\{env:([^}]*)\}/g, (_m, name: string) => (Object.hasOwn(ctx.osEnv, name) ? ctx.osEnv[name] : ''));
 }
 
 /**
