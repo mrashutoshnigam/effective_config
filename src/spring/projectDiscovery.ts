@@ -1,5 +1,6 @@
 import type { ProjectInfo } from '../provider';
 import type { FileSystem } from '../sources/fileSystem';
+import { CONFIG_DIRS, CONFIG_FILE } from './locations';
 
 /** Kind of a Spring Boot project. */
 export const SPRING_KIND = 'spring';
@@ -15,12 +16,6 @@ const IGNORED_FOLDERS: string[] = ['node_modules', 'target', 'build', '.gradle',
 
 /** Build file names in preference order when several share a directory. */
 const BUILD_FILES: string[] = ['pom.xml', 'build.gradle.kts', 'build.gradle'];
-
-/** Config locations relative to the project directory (a trailing empty entry is the directory itself). */
-const CONFIG_DIRS: string[] = ['src/main/resources', 'src/main/resources/config', '', 'config'];
-
-/** Matches `application`/`bootstrap` config file names, including profile variants like `application-dev.yml`. */
-const CONFIG_FILE = /^(application|bootstrap)(-[^./\\]+)?\.(properties|ya?ml)$/i;
 
 /** Splits a path at its last separator (either kind). */
 function splitPath(p: string): { dir: string; base: string } {

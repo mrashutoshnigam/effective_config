@@ -7,6 +7,7 @@ import type { FileSystem } from '../sources/fileSystem';
 import { describeConfigData, loadConfigData } from './configData';
 import { configAppliesTo, configProfiles, parseJavaLaunchConfigs, type JavaLaunchConfig } from './launchJson';
 import { resolvePlaceholders } from './placeholders';
+import { WATCH_GLOBS } from './locations';
 import { parseProfileList } from './profiles';
 import { unsimulatedEnvKey, unsimulatedPropertyKey, type UnsimulatedKey } from './unsimulated';
 import { parsePropertyName, SpringKeyRegistry } from './springKeys';
@@ -23,14 +24,6 @@ export interface SpringProviderOptions {
 
 /** Merge label shown in the panel. */
 const MERGE_LABEL = 'Simulated — Spring Boot 2.4+ default config data order';
-
-/** Files whose changes rebuild the panel, relative to the project directory. */
-const WATCH_GLOBS: readonly string[] = [
-  'src/main/resources/**/application*.{properties,yml,yaml}',
-  'src/main/resources/**/bootstrap*.{properties,yml,yaml}',
-  'application*.{properties,yml,yaml}',
-  'config/**/application*.{properties,yml,yaml}',
-];
 
 /** JVM properties a placeholder may name that this simulation does not provide. */
 const JVM_PROPERTY = /^(?:user|java|os|file)\.|^line\.separator$/;

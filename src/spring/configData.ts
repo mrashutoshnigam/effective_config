@@ -14,6 +14,7 @@ import * as path from 'node:path';
 import type { Diagnostic, Layer, LayerEntry, SourceLocation } from '../engine/types';
 import type { FileSystem } from '../sources/fileSystem';
 import { parseYamlLayer } from '../sources/yamlLayer';
+import { CLASSPATH_ROOT, CONFIG_EXTENSIONS as EXTENSIONS, CONFIG_FOLDER, CONFIG_NAMES as NAMES, PROFILE_CONFIG_FILE } from './locations';
 import { matchesProfiles, parseProfileList, resolveProfiles } from './profiles';
 import { parseProperties } from './properties';
 import { canonicalKey, parsePropertyName, yamlKeyToSegments, type SpringKeyRegistry } from './springKeys';
@@ -50,12 +51,6 @@ export interface ConfigDataResult {
   /** Display names of the unsimulated keys already noted in {@link diagnostics}, one note per key. */
   notedKeys: string[];
 }
-
-/** File extensions, lowest priority first (`.properties` wins over `.yml` over `.yaml`). */
-const EXTENSIONS = ['yaml', 'yml', 'properties'] as const;
-
-/** Config names, lowest priority first: Spring Cloud's bootstrap context is the parent of the application. */
-const NAMES = ['bootstrap', 'application'] as const;
 
 /** Canonical key of the profile gate of a document. */
 const ON_PROFILE = 'spring:config:activate:onprofile';
@@ -126,13 +121,13 @@ function isUnder(canonical: string, prefix: string): boolean {
  * @returns The classpath group, then the file group (wildcard folders expanded in sorted order).
  */
 async function locationGroups(options: DescribeOptions): Promise<LocationGroup[]> {
-  const resources = path.join(options.projectDir, 'src', 'main', 'resources');
-  const config = path.join(options.workingDir, 'config');
+  const resources = path.join(options.projectDir, ...CLASSPATH_ROOT);
+  const config = path.join(options.workingDir, CONFIG_FOLDER);
   const names = (await options.fs.listDir(config))
     .filter((n) => !/\.(properties|ya?ml|xml)$/i.test(n))
     .sort();
   return [
-    { dirs: [resources, path.join(resources, 'config')] },
+    { dirs: [resources, path.join(resources, CONFIG_FOLDER)] },
     { dirs: [options.workingDir, config, ...names.map((n) => path.join(config, n))] },
   ];
 }
@@ -357,11 +352,10 @@ export async function describeConfigData(options: DescribeOptions): Promise<{ pr
   const base: ConfigDoc[] = [];
   /** Documents of profile-specific files; only their `on-profile` names are read. */
   const gated: ConfigDoc[] = [];
-  const pattern = /^(?:application|bootstrap)-([^.]+)\.(?:properties|ya?ml)$/i;
   for (const group of groups) {
     for (const dir of group.dirs) {
       for (const file of await options.fs.listDir(dir)) {
-        const m = pattern.exec(file);
+        const m = PROFILE_CONFIG_FILE.exec(file);
         if (m) {
           profiles.add(m[1]);
           gated.push(...((await readConfigFile(options.fs, options.projectDir, path.join(dir, file)))?.docs ?? []));
