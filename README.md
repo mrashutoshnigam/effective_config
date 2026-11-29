@@ -116,15 +116,15 @@ Variable names are matched case-insensitively, as for Python and Node, so `PATH`
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has diagrams of the overall flow and of how .NET, Python, Node and Docker Compose files are processed.
 
-Styled HTML versions are listed below. GitHub shows their source, so clone the repository and open them in a browser.
+Styled HTML versions are listed below. The links open them through [htmlpreview.github.io](https://htmlpreview.github.io/), a third-party service.
 
 | Scope | Data flow | Precedence |
 | --- | --- | --- |
-| Overall | [Architecture](docs/architecture.html) | |
-| .NET | [Data flow](docs/config-flow/dotnet.html) | [Precedence](docs/config-layers/dotnet.html) |
-| Python | [Data flow](docs/config-flow/python.html) | [Precedence](docs/config-layers/python.html) |
-| Node | [Data flow](docs/config-flow/node.html) | [Precedence](docs/config-layers/node.html) |
-| Docker Compose | [Data flow](docs/config-flow/compose.html) | [Precedence](docs/config-layers/compose.html) |
+| Overall | [Architecture](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/architecture.html) | |
+| .NET | [Data flow](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-flow/dotnet.html) | [Precedence](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-layers/dotnet.html) |
+| Python | [Data flow](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-flow/python.html) | [Precedence](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-layers/python.html) |
+| Node | [Data flow](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-flow/node.html) | [Precedence](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-layers/node.html) |
+| Docker Compose | [Data flow](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-flow/compose.html) | [Precedence](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-layers/compose.html) |
 
 ## Adding a language provider
 

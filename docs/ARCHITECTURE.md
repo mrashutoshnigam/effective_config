@@ -8,11 +8,11 @@ How Effective Config Viewer turns a project's files into the merged view. Nothin
 - [Node](#node)
 - [Docker Compose](#docker-compose)
 
-Each section also links to styled HTML versions of its diagrams. GitHub shows their source, so clone the repository and open them in a browser.
+Each section also links to styled HTML versions of its diagrams. The links open them through [htmlpreview.github.io](https://htmlpreview.github.io/), a third-party service.
 
 ## Overview
 
-Styled version: [architecture](architecture.html).
+Styled version: [architecture](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/architecture.html).
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ The sections below show which files each provider reads and which module process
 
 ## .NET
 
-Styled versions: [data flow](config-flow/dotnet.html) · [precedence](config-layers/dotnet.html).
+Styled versions: [data flow](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-flow/dotnet.html) · [precedence](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-layers/dotnet.html).
 
 ```mermaid
 flowchart LR
@@ -72,7 +72,7 @@ flowchart LR
 
 ## Python
 
-Styled versions: [data flow](config-flow/python.html) · [precedence](config-layers/python.html).
+Styled versions: [data flow](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-flow/python.html) · [precedence](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-layers/python.html).
 
 ```mermaid
 flowchart LR
@@ -106,7 +106,7 @@ flowchart LR
 
 ## Node
 
-Styled versions: [data flow](config-flow/node.html) · [precedence](config-layers/node.html).
+Styled versions: [data flow](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-flow/node.html) · [precedence](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-layers/node.html).
 
 ```mermaid
 flowchart LR
@@ -136,7 +136,7 @@ flowchart LR
 
 ## Docker Compose
 
-Styled versions: [data flow](config-flow/compose.html) · [precedence](config-layers/compose.html).
+Styled versions: [data flow](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-flow/compose.html) · [precedence](https://htmlpreview.github.io/?https://github.com/mrashutoshnigam/effective_config/blob/main/docs/config-layers/compose.html).
 
 ```mermaid
 flowchart LR
