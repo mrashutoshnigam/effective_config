@@ -357,7 +357,7 @@ export async function describeConfigData(options: DescribeOptions): Promise<{ pr
   const base: ConfigDoc[] = [];
   /** Documents of profile-specific files; only their `on-profile` names are read. */
   const gated: ConfigDoc[] = [];
-  const pattern = /^(?:application|bootstrap)-(.+)\.(?:properties|ya?ml)$/i;
+  const pattern = /^(?:application|bootstrap)-([^.]+)\.(?:properties|ya?ml)$/i;
   for (const group of groups) {
     for (const dir of group.dirs) {
       for (const file of await options.fs.listDir(dir)) {

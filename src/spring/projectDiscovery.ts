@@ -20,7 +20,7 @@ const BUILD_FILES: string[] = ['pom.xml', 'build.gradle.kts', 'build.gradle'];
 const CONFIG_DIRS: string[] = ['src/main/resources', 'src/main/resources/config', '', 'config'];
 
 /** Matches `application`/`bootstrap` config file names, including profile variants like `application-dev.yml`. */
-const CONFIG_FILE = /^(application|bootstrap)(-[^/\\]+)?\.(properties|ya?ml)$/i;
+const CONFIG_FILE = /^(application|bootstrap)(-[^./\\]+)?\.(properties|ya?ml)$/i;
 
 /** Splits a path at its last separator (either kind). */
 function splitPath(p: string): { dir: string; base: string } {

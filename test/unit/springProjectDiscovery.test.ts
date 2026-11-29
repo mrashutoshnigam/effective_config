@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
 import { memoryFs } from './support/memoryFs';
 import { findSpringProjects, ownsSpringFileName, readArtifactId } from '../../src/spring/projectDiscovery';
 
@@ -164,6 +166,30 @@ describe('ownsSpringFileName', () => {
     }
     for (const n of ['appsettings.json', 'compose.yaml', 'application.json', 'applications.yml']) {
       expect(ownsSpringFileName(n), n).toBe(false);
+    }
+  });
+
+  /**
+   * The file-name rule is exactly Spring's `application(-profile)?.ext`, the same as the `package.json` menu
+   * `when` clauses. Expected: names with extra dots or text between the base name and the extension are rejected.
+   */
+  it('rejects names Spring would not load', () => {
+    for (const n of ['application-a.b.yml', 'application-.yml', 'applicationfoo.yml', 'application.dev.yml', 'bootstrap-x.test.properties']) {
+      expect(ownsSpringFileName(n), n).toBe(false);
+    }
+  });
+
+  /**
+   * The menu `when` regexes in `package.json` use the same file-name rule as {@link ownsSpringFileName}.
+   * Expected: both menus contain the tightened application and bootstrap patterns and no loose `application.*`.
+   */
+  it('keeps the package.json menu patterns in step', () => {
+    const pkg = JSON.parse(readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as { contributes: { menus: Record<string, Array<{ when: string }>> } };
+    for (const menu of ['explorer/context', 'editor/title']) {
+      const when = pkg.contributes.menus[menu][0].when;
+      expect(when).toContain('/^application(-[^.]+)?\\.(properties|ya?ml)$/i');
+      expect(when).toContain('/^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i');
+      expect(when).not.toContain('application.*');
     }
   });
 });
