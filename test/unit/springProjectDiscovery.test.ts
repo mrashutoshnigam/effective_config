@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { memoryFs } from './support/memoryFs';
 import { findSpringProjects, ownsSpringFileName, readArtifactId } from '../../src/spring/projectDiscovery';
 
+/** Validates which build files become Spring projects, how they are named and which folders are ignored. */
 describe('findSpringProjects', () => {
   /**
    * A Maven build with an application file under `src/main/resources/` is a Spring project.
@@ -117,6 +118,7 @@ describe('findSpringProjects', () => {
   });
 });
 
+/** Validates reading the project's own artifactId from a pom: parent handling, comments, limits. */
 describe('readArtifactId', () => {
   /**
    * The project's own artifactId must be returned, not the one inside `<parent>`.
@@ -155,6 +157,7 @@ describe('readArtifactId', () => {
   });
 });
 
+/** Validates which file names the Spring ecosystem claims for watching and menus. */
 describe('ownsSpringFileName', () => {
   /**
    * Spring application/bootstrap configs and build files belong to a Spring project; other ecosystems' files do not.

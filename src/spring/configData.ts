@@ -247,6 +247,11 @@ export async function loadConfigData(options: ConfigDataOptions, selected: strin
   const groups = await locationGroups(options);
   const files = new Map<string, ParsedFile | undefined>();
   const watch = new Set<string>();
+  /**
+   * Reads and parses a config file once, recording it as watched and collecting its diagnostics.
+   * @param abs Absolute file path.
+   * @returns The parsed file, or undefined when it does not exist.
+   */
   const read = async (abs: string): Promise<ParsedFile | undefined> => {
     watch.add(abs);
     if (!files.has(abs)) {

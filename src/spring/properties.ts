@@ -91,6 +91,12 @@ export function parseProperties(text: string, filePath: string): PropertiesParse
   const lines = stripBom(text).split(/\r\n|\n|\r/);
   const diagnostics: Diagnostic[] = [];
   const documents: RawProperty[][] = [[]];
+  /**
+   * Builds a source location in the parsed file.
+   * @param line 0-based physical line.
+   * @param column 0-based physical column.
+   * @returns The location.
+   */
   const loc = (line: number, column: number): SourceLocation => ({ filePath, line, column });
 
   let lineNo = 0;

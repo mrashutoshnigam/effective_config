@@ -53,6 +53,7 @@ function wellFormed(ok: boolean): void {
 function parseExpression(expression: string): ProfileNode {
   wellFormed(expression.trim().length > 0);
   const tokens = (expression.match(/[()&|!]|[^()&|!]+/g) ?? []).map((t) => t.trim()).filter((t) => t.length > 0);
+  /** Index of the next token to read. */
   let pos = 0;
 
   /** Parses a sequence at one level, until `)` (when nested) or the end of input. */

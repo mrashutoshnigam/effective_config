@@ -17,13 +17,21 @@ const IGNORED_FOLDERS: string[] = ['node_modules', 'target', 'build', '.gradle',
 /** Build file names in preference order when several share a directory. */
 const BUILD_FILES: string[] = ['pom.xml', 'build.gradle.kts', 'build.gradle'];
 
-/** Splits a path at its last separator (either kind). */
+/**
+ * Splits a path at its last separator (either kind).
+ * @param p Path to split.
+ * @returns The directory (empty when the path has no separator) and the base name.
+ */
 function splitPath(p: string): { dir: string; base: string } {
   const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
   return i < 0 ? { dir: '', base: p } : { dir: p.slice(0, i), base: p.slice(i + 1) };
 }
 
-/** Normalizes a path for comparison: forward slashes, lower case, no trailing slash. */
+/**
+ * Normalizes a path for comparison: forward slashes, lower case, no trailing slash.
+ * @param p Path to normalize.
+ * @returns The normalized path.
+ */
 function norm(p: string): string {
   const s = p.replace(/\\/g, '/').toLowerCase();
   return s.length > 1 && s.endsWith('/') ? s.slice(0, -1) : s;

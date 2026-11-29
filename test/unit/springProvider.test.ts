@@ -84,6 +84,7 @@ const build = async (provider: SpringProvider, selection: Selection): Promise<{ 
   return { build: result, byKey: new Map(mergeLayers(result.layers, [...DEFAULT_MASK_PATTERNS]).map((e) => [e.key, e])) };
 };
 
+/** Validates the pickers and defaults that `SpringProvider.describe` reports. */
 describe('SpringProvider.describe', () => {
   /**
    * Validates the pickers. Expected: applicable launch configurations (not the one for another project) as
@@ -131,6 +132,7 @@ describe('SpringProvider.describe', () => {
   });
 });
 
+/** Validates the layers, ordering, placeholders and diagnostics that `SpringProvider.buildLayers` produces. */
 describe('SpringProvider.buildLayers', () => {
   /**
    * Validates relaxed binding against the OS environment. Expected: `MY_APP_FOO` overrides `my.app.foo` from the

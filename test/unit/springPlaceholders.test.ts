@@ -16,6 +16,7 @@ const vars = (values: Record<string, string>): PlaceholderLookup => (name) => (n
  */
 const run = (text: string, values: Record<string, string> = {}): PlaceholderResult => resolvePlaceholders(text, vars(values));
 
+/** Validates `${name}` and `${name:default}` resolution: references, defaults, nesting, cycles and limits. */
 describe('resolvePlaceholders', () => {
   /**
    * Validates a plain placeholder. Expected: text substituted, the key recorded as a reference.

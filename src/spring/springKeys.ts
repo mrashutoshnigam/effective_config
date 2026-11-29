@@ -22,6 +22,7 @@ export const INDEX_PATTERN = /^\d+$/;
 export function parsePropertyName(name: string): string[] {
   const segments: string[] = [];
   let current = '';
+  /** Appends the segment collected so far, if any, and starts a new one. */
   const flush = (): void => {
     if (current !== '') {
       segments.push(current);
