@@ -28,6 +28,26 @@ function splitPath(p: string): { dir: string; base: string } {
   return i < 0 ? { dir: '', base: p } : { dir: p.slice(0, i), base: p.slice(i + 1) };
 }
 
+/** Normalizes a path for comparison: forward slashes, lower case, no trailing slash. */
+function norm(p: string): string {
+  const s = p.replace(/\\/g, '/').toLowerCase();
+  return s.length > 1 && s.endsWith('/') ? s.slice(0, -1) : s;
+}
+
+/**
+ * Tells whether a directory lies inside an ignored folder, looking only at the segments below the
+ * deepest workspace root containing it (all segments when no root does).
+ * @param dir Directory to check.
+ * @param roots Normalized workspace roots.
+ * @returns True when a segment below the root is an ignored folder.
+ */
+function isIgnored(dir: string, roots: string[]): boolean {
+  const nd = norm(dir);
+  const root = roots.filter((r) => nd === r || nd.startsWith(r + '/')).sort((a, b) => b.length - a.length)[0];
+  const below = root === undefined ? nd : nd.slice(root.length);
+  return below.split('/').some((segment) => IGNORED_FOLDERS.includes(segment));
+}
+
 /**
  * Reads the project's own `artifactId` from a `pom.xml`, ignoring the one inside `<parent>`.
  * @param pomXml Contents of the pom.
@@ -60,16 +80,18 @@ async function hasSpringConfig(dir: string, fs: FileSystem): Promise<boolean> {
  * Finds Spring Boot projects: directories with a Maven/Gradle build file and an `application.*` or
  * `bootstrap.*` file in a standard config location, outside ignored folders.
  * @param markerPaths Absolute paths of build files found in the workspace.
+ * @param workspaceRoots Absolute workspace folder paths; ignored folders are only checked below them.
  * @param fs File system used to list directories and read poms.
  * @returns Projects of {@link SPRING_KIND}, one per directory, identified by the preferred build file
  * (`pom.xml` over `build.gradle.kts` over `build.gradle`) and named by artifactId or directory, sorted by name.
  */
-export async function findSpringProjects(markerPaths: string[], fs: FileSystem): Promise<ProjectInfo[]> {
+export async function findSpringProjects(markerPaths: string[], workspaceRoots: string[], fs: FileSystem): Promise<ProjectInfo[]> {
+  const roots = workspaceRoots.map(norm);
   const byDir = new Map<string, string>();
   for (const marker of markerPaths) {
     const { dir, base } = splitPath(marker);
     const rank = BUILD_FILES.indexOf(base.toLowerCase());
-    if (rank < 0 || dir.split(/[\\/]/).some((s) => IGNORED_FOLDERS.includes(s.toLowerCase()))) {
+    if (rank < 0 || isIgnored(dir, roots)) {
       continue;
     }
     const current = byDir.get(dir);
