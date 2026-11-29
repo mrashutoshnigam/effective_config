@@ -17,7 +17,7 @@ import { parseYamlLayer } from '../sources/yamlLayer';
 import { CLASSPATH_ROOT, CONFIG_EXTENSIONS as EXTENSIONS, CONFIG_FOLDER, CONFIG_NAMES as NAMES, PROFILE_CONFIG_FILE } from './locations';
 import { matchesProfiles, parseProfileList, resolveProfiles } from './profiles';
 import { parseProperties } from './properties';
-import { canonicalKey, parsePropertyName, yamlKeyToSegments, type SpringKeyRegistry } from './springKeys';
+import { canonicalKey, INDEX_PATTERN, parsePropertyName, yamlKeyToSegments, type SpringKeyRegistry } from './springKeys';
 import { unsimulatedPropertyKey } from './unsimulated';
 
 /** Inputs of {@link loadConfigData}. */
@@ -191,7 +191,7 @@ function listValue(merged: Map<string, RawEntry>, prefix: string): string[] {
   const scalar = merged.get(prefix);
   if (scalar?.value) out.push(...parseProfileList(scalar.value));
   const indexed = [...merged.entries()]
-    .map(([key, e]) => ({ key, e, n: /^\d+$/.test(key.slice(prefix.length + 1)) ? Number(key.slice(prefix.length + 1)) : -1 }))
+    .map(([key, e]) => ({ key, e, n: INDEX_PATTERN.test(key.slice(prefix.length + 1)) ? Number(key.slice(prefix.length + 1)) : -1 }))
     .filter(({ key, n }) => key.startsWith(`${prefix}:`) && n >= 0)
     .sort((a, b) => a.n - b.n);
   for (const { e } of indexed) out.push(...parseProfileList(e.value ?? ''));
@@ -222,7 +222,7 @@ function groupsOf(merged: Map<string, RawEntry>): Record<string, string[]> {
     if (!canonical.startsWith('spring:profiles:group:')) continue;
     const rest = e.segments.slice(3);
     const last = rest[rest.length - 1];
-    const indexed = rest.length > 1 && /^\d+$/.test(last);
+    const indexed = rest.length > 1 && INDEX_PATTERN.test(last);
     const name = (indexed ? rest.slice(0, -1) : rest).join('.');
     const list = byName.get(name) ?? [];
     list.push({ n: indexed ? Number(last) : -1, items: parseProfileList(e.value ?? '') });
