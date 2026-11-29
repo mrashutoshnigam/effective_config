@@ -32,10 +32,10 @@ describe('relaxed binding', () => {
     expect(forms).toEqual(['myapp:firstname', 'myapp:firstname', 'myapp:firstname']);
   });
 
-  /** Env var forms: modern drops dashes, legacy turns them into underscores; camelCase equals dashed. */
-  it('envVarForms gives modern and legacy env names — [my-app,first-name] gives MY_APP_FIRSTNAME and MY_APP_FIRST_NAME', () => {
-    expect(envVarForms(['my-app', 'first-name'])).toEqual(['MY_APP_FIRSTNAME', 'MY_APP_FIRST_NAME']);
-    expect(envVarForms(['myApp', 'firstName'])).toEqual(['MY_APP_FIRSTNAME', 'MY_APP_FIRST_NAME']);
+  /** Env var forms: modern drops dashes (Spring SystemEnvironmentPropertyMapper: my-app.first-name is MYAPP_FIRSTNAME), legacy turns them into underscores; camelCase equals dashed. */
+  it('envVarForms gives modern and legacy env names — [my-app,first-name] gives MYAPP_FIRSTNAME and MY_APP_FIRST_NAME', () => {
+    expect(envVarForms(['my-app', 'first-name'])).toEqual(['MYAPP_FIRSTNAME', 'MY_APP_FIRST_NAME']);
+    expect(envVarForms(['myApp', 'firstName'])).toEqual(['MYAPP_FIRSTNAME', 'MY_APP_FIRST_NAME']);
     expect(envVarForms(['my', 'list', '0', 'name'])).toContain('MY_LIST_0_NAME');
   });
 
@@ -49,14 +49,14 @@ describe('relaxed binding', () => {
     const reg = new SpringKeyRegistry();
     expect(reg.register(['my-app', 'first-name'])).toBe('my-app:first-name');
     expect(reg.register(['myApp', 'firstName'])).toBe('my-app:first-name');
-    expect(reg.envVarKey('MY_APP_FIRSTNAME')).toBe('my-app:first-name');
+    expect(reg.envVarKey('MYAPP_FIRSTNAME')).toBe('my-app:first-name');
     expect(reg.envVarKey('my_app_first_name')).toBe('my-app:first-name');
     expect(reg.matchEnvVar('NOPE')).toBeUndefined();
     expect(reg.envVarKey('OTHER_THING')).toBe('other:thing');
     expect(reg.sharesTopLevel('MY_APP_X')).toBe(true);
     expect(reg.sharesTopLevel('PATH')).toBe(false);
     expect(reg.lookup('my-app.first-name')).toBe('my-app:first-name');
-    expect(reg.lookup('MY_APP_FIRSTNAME')).toBe('my-app:first-name');
+    expect(reg.lookup('MYAPP_FIRSTNAME')).toBe('my-app:first-name');
     expect(reg.lookup('unknown.key')).toBeUndefined();
   });
 });
