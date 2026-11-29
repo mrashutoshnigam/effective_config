@@ -25,6 +25,20 @@ export interface SpringProviderOptions {
 /** Merge label shown in the panel. */
 const MERGE_LABEL = 'Simulated — Spring Boot 2.4+ default config data order';
 
+/**
+ * Builds a non-sensitive layer whose id equals its kind.
+ * @param kind Layer kind, also used as the id.
+ * @param label Label shown in the panel.
+ * @param entries The layer's entries.
+ * @returns The layer.
+ */
+function layer(kind: string, label: string, entries: LayerEntry[]): Layer {
+  return { id: kind, label, kind, sensitive: false, entries };
+}
+
+/** Matches environment variables Spring reads for itself (`SPRING_*`), which are always shown. */
+const SPRING_ENV_VAR = /^SPRING_/i;
+
 /** JVM properties a placeholder may name that this simulation does not provide. */
 const JVM_PROPERTY = /^(?:user|java|os|file)\.|^line\.separator$/;
 
@@ -155,14 +169,8 @@ export class SpringProvider implements ConfigProvider {
    */
   private osLayer(registry: SpringKeyRegistry): Layer {
     const relevant = Object.entries(this.options.osEnv)
-      .filter(([name]) => registry.matchEnvVar(name) !== undefined || registry.sharesTopLevel(name) || /^SPRING_/i.test(name));
-    return {
-      id: 'envOs',
-      label: 'Environment (OS)',
-      kind: 'envOs',
-      sensitive: false,
-      entries: relevant.map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })),
-    };
+      .filter(([name]) => registry.matchEnvVar(name) !== undefined || registry.sharesTopLevel(name) || SPRING_ENV_VAR.test(name));
+    return layer('envOs', 'Environment (OS)', relevant.map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })));
   }
 
   /**
@@ -218,36 +226,15 @@ export class SpringProvider implements ConfigProvider {
     const layers: Layer[] = [];
     if (envFile !== undefined) {
       layers.push({
-        id: 'envFile',
-        label: `Env file (launch.json: ${config.name})`,
-        kind: 'envFile',
+        ...layer('envFile', `Env file (launch.json: ${config.name})`, envFile.entries.map((e): LayerEntry => ({ key: registry.envVarKey(e.name), value: e.value, location: e.location }))),
         sensitive: path.basename(envFile.path).toLowerCase().includes('secret'),
         filePath: envFile.path,
-        entries: envFile.entries.map((e): LayerEntry => ({ key: registry.envVarKey(e.name), value: e.value, location: e.location })),
       });
     }
     layers.push(
-      {
-        id: 'envProfile',
-        label: `Environment (launch.json: ${config.name})`,
-        kind: 'envProfile',
-        sensitive: false,
-        entries: Object.entries(config.env).map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })),
-      },
-      {
-        id: 'systemProperties',
-        label: `System properties (${config.name})`,
-        kind: 'systemProperties',
-        sensitive: false,
-        entries: Object.entries(config.systemProperties).map(([k, value]): LayerEntry => ({ key: registry.register(parsePropertyName(k)), value })),
-      },
-      {
-        id: 'commandLine',
-        label: `Command line (${config.name})`,
-        kind: 'commandLine',
-        sensitive: false,
-        entries: Object.entries(config.commandLine).map(([k, value]): LayerEntry => ({ key: registry.register(parsePropertyName(k)), value })),
-      },
+      layer('envProfile', `Environment (launch.json: ${config.name})`, Object.entries(config.env).map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value }))),
+      layer('systemProperties', `System properties (${config.name})`, Object.entries(config.systemProperties).map(([k, value]): LayerEntry => ({ key: registry.register(parsePropertyName(k)), value }))),
+      layer('commandLine', `Command line (${config.name})`, Object.entries(config.commandLine).map(([k, value]): LayerEntry => ({ key: registry.register(parsePropertyName(k)), value }))),
     );
     return layers;
   }
