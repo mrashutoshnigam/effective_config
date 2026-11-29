@@ -305,6 +305,17 @@ describe('loadConfigData content', () => {
   });
 
   /**
+   * Validates that includes of several documents add up. Source: spring-boot `ConfigDataEnvironment.getIncludedProfiles`
+   * binds `spring.profiles.include` per contributor and does `result.addAll` into a `LinkedHashSet`, visiting
+   * contributors in priority order (highest first). Expected: a later (higher priority) document's include is
+   * listed before an earlier one's, and both are active.
+   */
+  it('adds includes of every ungated document, later documents first', async () => {
+    const r = await load({ [`${R}/application.yml`]: 'spring.profiles.include: a\n---\nspring.profiles.include: b\n' });
+    expect(r.active).toEqual(['b', 'a']);
+  });
+
+  /**
    * Validates watch paths. Expected: a missing profile file for the active profile is listed, as are the base files.
    */
   it('lists missing candidate files in watchPaths', async () => {

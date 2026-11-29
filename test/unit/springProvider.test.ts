@@ -293,13 +293,23 @@ describe('SpringProvider launch and environment profile includes', () => {
   });
 
   /**
-   * Validates precedence. Expected: an include on the command line replaces the file's `spring.profiles.include`
-   * (a property is read from its highest-priority source), so only the command line's profile is active.
+   * Validates that includes are additive. Source: spring-boot `ConfigDataEnvironment.getIncludedProfiles`
+   * (core/spring-boot/src/main/java/org/springframework/boot/context/config/ConfigDataEnvironment.java) loops
+   * over every contributor, binds `spring.profiles.include` from each source separately and does
+   * `result.addAll(includes)` into a `LinkedHashSet`. The contributor iterator (`ConfigDataEnvironmentContributor`)
+   * yields in priority order, highest first, and the existing property sources (command line, system properties,
+   * environment) rank above the config data documents. Expected: with an include in every source, the list is
+   * command line, system properties, launch env, envFile, OS env, then the file's, without duplicates.
    */
-  it('lets a command-line include replace the file include', async () => {
-    const files = { [fwd(BASE)]: 'spring.profiles.include=fromfile\n' };
-    const { build: result } = await build(makeLaunch({ args: ['--spring.profiles.include=extra'] }, {}, files), { profile: 'X', environment: '' });
-    expect(result.diagnostics).toContainEqual({ severity: 'info', message: 'Active profiles: extra' });
+  it('adds includes from every source, highest priority first', async () => {
+    const files = { [fwd(BASE)]: 'spring.profiles.include=fromfile,cli\n', [fwd(path.join(W, 'inc.env'))]: 'SPRING_PROFILES_INCLUDE=fromenvfile\n' };
+    const provider = makeLaunch(
+      { args: ['--spring.profiles.include=cli'], vmArgs: '-Dspring.profiles.include=sys', env: { SPRING_PROFILES_INCLUDE: 'launchenv' }, envFile: '${workspaceFolder}/inc.env' },
+      { osEnv: { SPRING_PROFILES_INCLUDE: 'os' } },
+      files,
+    );
+    const { build: result } = await build(provider, { profile: 'X', environment: '' });
+    expect(result.diagnostics).toContainEqual({ severity: 'info', message: 'Active profiles: cli, sys, launchenv, fromenvfile, os, fromfile' });
   });
 });
 
