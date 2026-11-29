@@ -107,7 +107,7 @@ Kind `spring`, tag `[Spring]`, `projectFile` = the build file (`pom.xml` preferr
 
 ## Watch targets
 
-Every candidate file in every location (existing or not, for the selected profiles), `.vscode/launch.json`, and the build file. `watchGlobs`: `src/main/resources/**/application*.{properties,yml,yaml}`, `src/main/resources/**/bootstrap*.{properties,yml,yaml}`, `application*.{properties,yml,yaml}`, `config/**/application*.{properties,yml,yaml}`.
+Every candidate file in every location (existing or not, for the selected profiles), `.vscode/launch.json`, and the build file. `watchGlobs`: `src/main/resources/**/application*.{properties,yml,yaml}`, `src/main/resources/**/bootstrap*.{properties,yml,yaml}`, `application*.{properties,yml,yaml}`, `bootstrap*.{properties,yml,yaml}`, `config/**/application*.{properties,yml,yaml}`, `config/**/bootstrap*.{properties,yml,yaml}`.
 
 ## Acceptance
 

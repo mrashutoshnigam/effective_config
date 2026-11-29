@@ -38,10 +38,15 @@ export const PROFILE_CONFIG_FILE = /^(?:application|bootstrap)-([^./\\]+)\.(?:pr
 /** Brace list of the extensions for a glob. */
 const EXTENSION_GLOB = '{properties,yml,yaml}';
 
-/** Files whose changes rebuild the panel, relative to the project directory. */
+/**
+ * Files whose changes rebuild the panel, relative to the project directory: `application` and `bootstrap`
+ * files in every location, so a new profile file anywhere reaches the profile picker.
+ */
 export const WATCH_GLOBS: readonly string[] = [
   `${CLASSPATH_ROOT.join('/')}/**/application*.${EXTENSION_GLOB}`,
   `${CLASSPATH_ROOT.join('/')}/**/bootstrap*.${EXTENSION_GLOB}`,
   `application*.${EXTENSION_GLOB}`,
+  `bootstrap*.${EXTENSION_GLOB}`,
   `${CONFIG_FOLDER}/**/application*.${EXTENSION_GLOB}`,
+  `${CONFIG_FOLDER}/**/bootstrap*.${EXTENSION_GLOB}`,
 ];

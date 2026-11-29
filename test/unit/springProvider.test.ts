@@ -104,7 +104,9 @@ describe('SpringProvider.describe', () => {
       'src/main/resources/**/application*.{properties,yml,yaml}',
       'src/main/resources/**/bootstrap*.{properties,yml,yaml}',
       'application*.{properties,yml,yaml}',
+      'bootstrap*.{properties,yml,yaml}',
       'config/**/application*.{properties,yml,yaml}',
+      'config/**/bootstrap*.{properties,yml,yaml}',
     ]);
   });
 
