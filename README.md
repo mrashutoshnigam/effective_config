@@ -112,6 +112,20 @@ Variable names are matched case-insensitively, as for Python and Node, so `PATH`
 
 **Docker Compose:** `extends`, top-level `include` (an info says so), Dockerfile `ENV`, `docker compose run -e`, `secrets` / `configs`, `-p` and `env_file` `format: raw` are not simulated. Only the first file in `COMPOSE_ENV_FILES` is used, and env files resolve from the project folder rather than the working directory. `!reset` and `!override` on other fields are accepted and ignored.
 
+## Architecture
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has diagrams of the overall flow and of how .NET, Python, Node and Docker Compose files are processed.
+
+Styled HTML versions are listed below. GitHub shows their source, so clone the repository and open them in a browser.
+
+| Scope | Data flow | Precedence |
+| --- | --- | --- |
+| Overall | [Architecture](docs/architecture.html) | |
+| .NET | [Data flow](docs/config-flow/dotnet.html) | [Precedence](docs/config-layers/dotnet.html) |
+| Python | [Data flow](docs/config-flow/python.html) | [Precedence](docs/config-layers/python.html) |
+| Node | [Data flow](docs/config-flow/node.html) | [Precedence](docs/config-layers/node.html) |
+| Docker Compose | [Data flow](docs/config-flow/compose.html) | [Precedence](docs/config-layers/compose.html) |
+
 ## Adding a language provider
 
 1. Create a folder `src/<language>/` with a `ConfigProvider`. For dotenv-style languages, extend `DotenvProviderBase` (`src/sources/dotenvProviderBase.ts`) and implement `describe`; it provides environment detection, and `src/sources/dotenvEnvironments.ts` lists environments and watch globs. Override `readProcessEnvironment` if something other than the OS sets process variables.
