@@ -1,0 +1,142 @@
+import { describe, it, expect } from 'vitest';
+import { memoryFs } from './support/memoryFs';
+import { findSpringProjects, ownsSpringFileName, readArtifactId } from '../../src/spring/projectDiscovery';
+
+describe('findSpringProjects', () => {
+  /**
+   * A Maven build with an application file under `src/main/resources/` is a Spring project.
+   * Expected: one project of kind `spring`, identified by its pom.xml and named by its own artifactId.
+   */
+  it('names a Maven project by its artifactId', async () => {
+    const fs = memoryFs({
+      '/p/shop/pom.xml': '<project><parent><artifactId>starter-parent</artifactId></parent><artifactId>shop</artifactId></project>',
+      '/p/shop/src/main/resources/application.yml': 'a: 1',
+    });
+    expect(await findSpringProjects(['/p/shop/pom.xml'], ['/p'], fs)).toEqual([
+      { id: '/p/shop/pom.xml', name: 'shop', dir: '/p/shop', projectFile: '/p/shop/pom.xml', kind: 'spring' },
+    ]);
+  });
+
+  /**
+   * Without a pom artifactId the directory name is used; `config/application.properties` counts as a config
+   * location, and a build file with no application/bootstrap file in the four locations is not a project.
+   * Expected: only the Gradle project with config is returned, named by its directory.
+   */
+  it('names a Gradle project by directory and ignores builds without config', async () => {
+    const fs = memoryFs({
+      '/p/svc/build.gradle.kts': '',
+      '/p/svc/config/application.properties': 'a=1',
+      '/p/lib/build.gradle': '',
+      '/p/lib/src/main/java/application.yml': 'a: 1',
+    });
+    const projects = await findSpringProjects(['/p/svc/build.gradle.kts', '/p/lib/build.gradle'], ['/p'], fs);
+    expect(projects.map((x) => [x.name, x.kind])).toEqual([['svc', 'spring']]);
+  });
+
+  /**
+   * Each of the four config locations (resources, resources/config, the directory, its config folder) and
+   * `bootstrap.*` files qualify a project.
+   * Expected: all four directories are discovered.
+   */
+  it('accepts every config location and bootstrap files', async () => {
+    const fs = memoryFs({
+      '/p/a/build.gradle': '',
+      '/p/a/src/main/resources/config/application.yaml': '',
+      '/p/b/build.gradle': '',
+      '/p/b/application.properties': '',
+      '/p/c/build.gradle': '',
+      '/p/c/src/main/resources/bootstrap.yml': '',
+      '/p/d/build.gradle': '',
+      '/p/d/config/application-dev.yml': '',
+    });
+    const projects = await findSpringProjects(['/p/a/build.gradle', '/p/b/build.gradle', '/p/c/build.gradle', '/p/d/build.gradle'], ['/p'], fs);
+    expect(projects.map((x) => x.name)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  /**
+   * In a multi-module build only modules with config are projects.
+   * Expected: the config-less parent is skipped; api and worker are returned, sorted by name.
+   */
+  it('yields one project per configured module', async () => {
+    const fs = memoryFs({
+      '/p/pom.xml': '<project><artifactId>parent</artifactId></project>',
+      '/p/worker/pom.xml': '<project><artifactId>worker</artifactId></project>',
+      '/p/worker/src/main/resources/application.yml': '',
+      '/p/api/pom.xml': '<project><artifactId>api</artifactId></project>',
+      '/p/api/src/main/resources/application.properties': '',
+    });
+    const projects = await findSpringProjects(['/p/pom.xml', '/p/worker/pom.xml', '/p/api/pom.xml'], ['/p'], fs);
+    expect(projects.map((x) => x.name)).toEqual(['api', 'worker']);
+  });
+
+  /**
+   * When several build files share a directory the preference is pom.xml, then build.gradle.kts, then build.gradle,
+   * and the directory still yields a single project.
+   * Expected: one project identified by pom.xml, or by build.gradle.kts when no pom is present.
+   */
+  it('prefers pom.xml over Gradle files in one directory', async () => {
+    const fs = memoryFs({ '/p/x/pom.xml': '', '/p/x/build.gradle': '', '/p/x/build.gradle.kts': '', '/p/x/application.yml': '' });
+    const projects = await findSpringProjects(['/p/x/build.gradle', '/p/x/build.gradle.kts', '/p/x/pom.xml'], ['/p'], fs);
+    expect(projects.map((x) => x.id)).toEqual(['/p/x/pom.xml']);
+    const gradle = await findSpringProjects(['/p/x/build.gradle', '/p/x/build.gradle.kts'], ['/p'], fs);
+    expect(gradle.map((x) => x.id)).toEqual(['/p/x/build.gradle.kts']);
+  });
+
+  /**
+   * Build outputs and dependency folders contain copies of build files that are not projects.
+   * Expected: markers under target, node_modules, build, .gradle, bin or out are skipped.
+   */
+  it('skips ignored folders', async () => {
+    const markers = ['target', 'node_modules', 'build', '.gradle', 'bin', 'out'].map((d) => `/p/app/${d}/pom.xml`);
+    const files: Record<string, string> = {};
+    for (const m of markers) {
+      files[m] = '';
+      files[m.replace('pom.xml', 'application.yml')] = '';
+    }
+    expect(await findSpringProjects(markers, ['/p'], memoryFs(files))).toEqual([]);
+  });
+
+  /**
+   * Only folders below the workspace root count as ignored: a workspace living under a folder named `build`
+   * or `out` must still work, while ignored folders inside the workspace stay excluded.
+   * Expected: the project under `/home/me/build/app` is found; `/home/me/build/app/target/pom.xml` is not;
+   * with no containing root every segment is checked, so the project is skipped.
+   */
+  it('ignores only folders below the workspace root', async () => {
+    const fs = memoryFs({
+      '/home/me/build/app/pom.xml': '',
+      '/home/me/build/app/application.yml': '',
+      '/home/me/build/app/target/pom.xml': '',
+      '/home/me/build/app/target/application.yml': '',
+    });
+    const markers = ['/home/me/build/app/pom.xml', '/home/me/build/app/target/pom.xml'];
+    expect((await findSpringProjects(markers, ['/home/me/build/app'], fs)).map((x) => x.id)).toEqual(['/home/me/build/app/pom.xml']);
+    expect(await findSpringProjects(markers, ['/elsewhere'], fs)).toEqual([]);
+  });
+});
+
+describe('readArtifactId', () => {
+  /**
+   * The project's own artifactId must be returned, not the one inside `<parent>`.
+   * Expected: `child` for a pom with a parent block first; undefined when only the parent has one.
+   */
+  it('skips the parent artifactId', () => {
+    expect(readArtifactId('<project><parent><groupId>g</groupId><artifactId>p</artifactId></parent><artifactId> child </artifactId></project>')).toBe('child');
+    expect(readArtifactId('<project><parent><artifactId>p</artifactId></parent></project>')).toBeUndefined();
+  });
+});
+
+describe('ownsSpringFileName', () => {
+  /**
+   * Spring application/bootstrap configs and build files belong to a Spring project; other ecosystems' files do not.
+   * Expected: true for the Spring names, false for appsettings.json and compose.yaml.
+   */
+  it('recognizes Spring file names only', () => {
+    for (const n of ['application.yml', 'application-dev.properties', 'bootstrap.yaml', 'pom.xml', 'build.gradle.kts', 'build.gradle', 'Application.YML']) {
+      expect(ownsSpringFileName(n), n).toBe(true);
+    }
+    for (const n of ['appsettings.json', 'compose.yaml', 'application.json', 'applications.yml']) {
+      expect(ownsSpringFileName(n), n).toBe(false);
+    }
+  });
+});
