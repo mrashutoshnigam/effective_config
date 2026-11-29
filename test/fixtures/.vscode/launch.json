@@ -1,0 +1,20 @@
+{
+  // Java launch configuration of the SpringApp fixture. The Python provider only reads debugpy/python
+  // configurations, so this file does not affect the other fixtures.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "SpringApp (launch)",
+      "request": "launch",
+      "projectName": "spring-app",
+      "mainClass": "example.Application",
+      "env": {
+        "LAUNCH_MODE": "env",
+        "LAUNCH_ENVONLY": "from-env"
+      },
+      "vmArgs": "-Dlaunch.mode=sys",
+      "args": "--launch.mode=cli"
+    }
+  ]
+}

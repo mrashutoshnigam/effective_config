@@ -93,6 +93,15 @@ describe('Spring Boot projects (integration)', () => {
     assert.strictEqual(first.winner?.layerLabel.replace(/\\/g, '/'), 'src/main/resources/application.properties');
     assert.strictEqual(node(s.root, 'server', 'port')?.value, '8080');
 
+    // The Java configuration of test/fixtures/.vscode/launch.json is preselected; its layers sit above the files.
+    assert.strictEqual(s.profile, 'SpringApp (launch)');
+    const mode = node(s.root, 'launch', 'mode')!;
+    assert.strictEqual(mode.value, 'cli');
+    assert.strictEqual(mode.winner?.layerLabel, 'Command line (SpringApp (launch))');
+    assert.strictEqual(node(s.root, 'launch', 'envonly')?.winner?.layerLabel, 'Environment (launch.json: SpringApp (launch))');
+    // spring.profiles.include of the base document activates `cache` without a selection.
+    assert.strictEqual(node(s.root, 'cache', 'ttl')?.value, '60');
+
     await api.sendMessage({ type: 'select', environment: 'dev' });
     const dev = await waitForState(api, (st) => st.environment === 'dev');
     const port = node(dev.root, 'server', 'port')!;
@@ -100,5 +109,6 @@ describe('Spring Boot projects (integration)', () => {
     assert.strictEqual(port.winner?.layerLabel.replace(/\\/g, '/'), 'src/main/resources/application.yml (document 2)');
     assert.strictEqual(node(dev.root, 'feature', 'flag')?.value, 'file-config');
     assert.strictEqual(node(dev.root, 'db', 'pool')?.value, '10');
+    assert.strictEqual(node(dev.root, 'launch', 'mode')?.value, 'cli');
   });
 });

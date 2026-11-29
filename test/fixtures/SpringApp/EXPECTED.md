@@ -1,8 +1,10 @@
 # SpringApp: expected effective configuration
 
-Input: active profile `dev`, no `launch.json` configuration, OS environment
-`SPRING_APP_GREETING=from-env` and `MYAPP_FIRSTNAME=env-first`. `application.yml` declares
-`spring.profiles.group.dev: db`, so the active list is `dev, db`.
+Input: active profile `dev`, the `SpringApp (launch)` Java configuration of `test/fixtures/.vscode/launch.json`
+(`env` `LAUNCH_MODE=env` and `LAUNCH_ENVONLY=from-env`, `vmArgs` `-Dlaunch.mode=sys`, `args` `--launch.mode=cli`), OS
+environment `SPRING_APP_GREETING=from-env` and `MYAPP_FIRSTNAME=env-first`. `application.yml` declares
+`spring.profiles.include: cache` and `spring.profiles.group.dev: db`; included profiles are listed before the selected
+ones, so the active list is `cache, dev, db`. Without a selection the list is `cache, default`.
 
 Each row is the value Spring Boot's actuator `/env/{key}` reports and the property source that wins.
 "Reference" names the Spring Boot reference documentation section ("Core Features", Externalized
@@ -20,6 +22,9 @@ Configuration) that justifies the ordering.
 | `config.origin` | `file-config` | `config/application.yml` | Only source. |
 | `bootstrap.only` | `from-bootstrap` | `src/main/resources/bootstrap.yml` | Only source; the Spring Cloud bootstrap context is the parent of the application context. |
 | `spring.application.name` | `spring-app` | `src/main/resources/application.yml` | Only source. |
+| `cache.ttl` | `60` | `src/main/resources/application-cache.properties` | Only source; the profile is active through `spring.profiles.include` (`Profiles` puts included profiles before `spring.profiles.active`). |
+| `launch.mode` | `cli` | Command line of `SpringApp (launch)` | The same property set in the launch `env` (`env`), `vmArgs` (`sys`) and `args` (`cli`): command-line arguments beat system properties, which beat OS and launch environment variables ("Externalized Configuration" order of property sources). |
+| `launch.envonly` | `from-env` | Launch `env` of `SpringApp (launch)` | Only source; `LAUNCH_ENVONLY` is the env form of `launch.envonly`. |
 
 ## Sources
 
