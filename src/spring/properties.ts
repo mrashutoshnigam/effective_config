@@ -29,6 +29,11 @@ interface PositionedChar {
   column: number;
 }
 
+/**
+ * Tells whether a character is whitespace in the `java.util.Properties` sense (space, tab or form feed).
+ * @param c A single character.
+ * @returns True for space, tab and form feed.
+ */
 const isWs = (c: string): boolean => c === ' ' || c === '\t' || c === '\f';
 
 /**
@@ -49,6 +54,22 @@ function decodeEscape(chars: PositionedChar[], i: number): { text: string; next:
     return { text: '', next: i + 1 };
   }
   return { text: c, next: i + 1 };
+}
+
+/**
+ * Decodes the escape that starts at a backslash and reports an invalid `\\u` escape.
+ * @param chars Positioned characters of the logical line.
+ * @param i Index of the backslash; the next character must exist.
+ * @param diagnostics Receives a warning for an invalid unicode escape (never quoting the text).
+ * @param filePath Path recorded in the warning's location.
+ * @returns The decoded text and the index after the escape.
+ */
+function decodeEscapeAt(chars: PositionedChar[], i: number, diagnostics: Diagnostic[], filePath: string): { text: string; next: number } {
+  const decoded = decodeEscape(chars, i + 1);
+  if (decoded.text === '' && chars[i + 1].ch === 'u') {
+    diagnostics.push({ severity: 'warning', message: 'Invalid unicode escape', location: { filePath, line: chars[i].line, column: chars[i].column } });
+  }
+  return decoded;
 }
 
 /**
@@ -118,10 +139,7 @@ export function parseProperties(text: string, filePath: string): PropertiesParse
     while (i < chars.length) {
       const c = chars[i].ch;
       if (c === '\\' && i + 1 < chars.length) {
-        const d = decodeEscape(chars, i + 1);
-        if (d.text === '' && chars[i + 1].ch === 'u') {
-          diagnostics.push({ severity: 'warning', message: 'Invalid unicode escape', location: loc(chars[i].line, chars[i].column) });
-        }
+        const d = decodeEscapeAt(chars, i, diagnostics, filePath);
         name += d.text;
         i = d.next;
       } else if (c === '=' || c === ':' || isWs(c)) {
@@ -141,10 +159,7 @@ export function parseProperties(text: string, filePath: string): PropertiesParse
     let value = '';
     while (i < chars.length) {
       if (chars[i].ch === '\\' && i + 1 < chars.length) {
-        const d = decodeEscape(chars, i + 1);
-        if (d.text === '' && chars[i + 1].ch === 'u') {
-          diagnostics.push({ severity: 'warning', message: 'Invalid unicode escape', location: loc(chars[i].line, chars[i].column) });
-        }
+        const d = decodeEscapeAt(chars, i, diagnostics, filePath);
         value += d.text;
         i = d.next;
       } else {
