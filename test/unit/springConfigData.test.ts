@@ -352,6 +352,21 @@ describe('describeConfigData', () => {
   });
 
   /**
+   * Validates on-profile values inside profile files. Expected: a single-name `on-profile` in a document of
+   * `application-dev.yml` or `bootstrap-qa.properties` is listed too, a multi-name expression is not, and
+   * such a document does not set `baseActive`.
+   */
+  it('collects on-profile values from profile-specific files', async () => {
+    const files = {
+      [`/p/${R}/application-dev.yml`]: 'a: 1\n---\nspring.config.activate.on-profile: cloud\nb: 1\n---\nspring.config.activate.on-profile: "x & y"\nspring.profiles.active: nope\nc: 1',
+      [`/p/${R}/bootstrap-qa.properties`]: 'a=1\n#---\nspring.config.activate.on-profile=edge\nb=1',
+    };
+    const d = await describeConfigData({ fs: memoryFs(files), projectDir: '/p', workingDir: '/p' });
+    expect(d.profiles).toEqual(['cloud', 'default', 'dev', 'edge', 'qa']);
+    expect(d.baseActive).toBeUndefined();
+  });
+
+  /**
    * Validates a project without configuration. Expected: only `default` and no baseActive.
    */
   it('returns only default for an empty project', async () => {

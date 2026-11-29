@@ -355,19 +355,24 @@ export async function describeConfigData(options: DescribeOptions): Promise<{ pr
   const groups = await locationGroups(options);
   const profiles = new Set<string>(['default']);
   const base: ConfigDoc[] = [];
+  /** Documents of profile-specific files; only their `on-profile` names are read. */
+  const gated: ConfigDoc[] = [];
   const pattern = /^(?:application|bootstrap)-(.+)\.(?:properties|ya?ml)$/i;
   for (const group of groups) {
     for (const dir of group.dirs) {
       for (const file of await options.fs.listDir(dir)) {
         const m = pattern.exec(file);
-        if (m) profiles.add(m[1]);
+        if (m) {
+          profiles.add(m[1]);
+          gated.push(...((await readConfigFile(options.fs, options.projectDir, path.join(dir, file)))?.docs ?? []));
+        }
       }
     }
     for (const name of NAMES) {
       for (const abs of candidates(group, name)) base.push(...((await readConfigFile(options.fs, options.projectDir, abs))?.docs ?? []));
     }
   }
-  for (const doc of base) {
+  for (const doc of [...base, ...gated]) {
     const expression = doc.gate?.expression.trim();
     if (expression && /^[^\s!&|(),]+$/.test(expression)) profiles.add(expression);
   }
