@@ -33,11 +33,11 @@ describe('formatKeyPath', () => {
 describe('formatEnvVarName', () => {
   /**
    * Validates Spring's env form: upper-case, `_` joined, dashes removed.
-   * Expected: `SPRING_DATASOURCE_URL` and `MY_APP_LIST_0`.
+   * Expected: `SPRING_DATASOURCE_URL` and `MYAPP_LIST_0`.
    */
   it('produces the Spring env form in spring style', () => {
     expect(formatEnvVarName('spring:datasource:url', '_', 'spring')).toBe('SPRING_DATASOURCE_URL');
-    expect(formatEnvVarName('my-app:list:0', '_', 'spring')).toBe('MY_APP_LIST_0');
+    expect(formatEnvVarName('my-app:list:0', '_', 'spring')).toBe('MYAPP_LIST_0');
   });
 
   /**
