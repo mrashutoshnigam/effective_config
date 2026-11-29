@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Docker Compose: what the container receives</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Geist', system-ui, sans-serif; background: #f5f5f5; color: #2d3142;
+           min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1100px; width: 100%; }
+    .eyebrow { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 0.66rem; font-weight: 500;
+               letter-spacing: 0.18em; text-transform: uppercase; color: #4f5d75; margin-bottom: 0.5rem; }
+    h1 { font-family: 'Instrument Serif', serif; font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+         font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 1000px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Layer stack · Docker Compose</p>
+    <h1>Docker Compose: what the container receives</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="compose-title compose-desc">
+        <title id="compose-title">Docker Compose: what the container receives</title>
+        <desc id="compose-desc">Precedence of a Compose service&#x27;s env_file and environment entries, shown separately from the interpolation scope that supplies variable values.</desc>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <text x="120" y="32" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">CONTAINER ENVIRONMENT OF THE SELECTED SERVICE</text>
+        <rect x="120" y="44" width="840" height="56" fill="#ffffff"/>
+        <rect x="120" y="44" width="840" height="56" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="140" y="76" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L3</text>
+        <text x="200" y="77" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" font-weight="600">environment: override file</text>
+        <text x="940" y="76" fill="#bf4520" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">compose.override.yaml</text>
+        <rect x="120" y="100" width="840" height="56" fill="#ececec"/>
+        <text x="140" y="132" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L2</text>
+        <text x="200" y="133" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" font-weight="600">environment: base file</text>
+        <text x="940" y="132" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">compose.yaml · merged by variable name</text>
+        <rect x="120" y="156" width="840" height="56" fill="#ffffff"/>
+        <text x="140" y="188" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L1</text>
+        <text x="200" y="189" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" font-weight="600">env_file entries</text>
+        <text x="940" y="188" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">list order · override files append</text>
+        <rect x="120" y="44" width="840" height="168" fill="none" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <line x1="80" y1="64" x2="80" y2="208" stroke="#4f5d75" stroke-width="1"/>
+        <polygon points="76,64 84,64 80,56" fill="#4f5d75"/>
+        <text x="80" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">WINS</text>
+        <text x="120" y="244" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">INTERPOLATION SCOPE: SUPPLIES ${VAR} VALUES, NOT A CONTAINER LAYER</text>
+        <rect x="120" y="256" width="840" height="56" fill="#ffffff"/>
+        <text x="140" y="288" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">S2</text>
+        <text x="200" y="289" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" font-weight="600">OS environment variables</text>
+        <text x="940" y="288" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">shell wins</text>
+        <rect x="120" y="312" width="840" height="56" fill="#ececec"/>
+        <text x="140" y="344" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">S1</text>
+        <text x="200" y="345" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" font-weight="600">Selected env file</text>
+        <text x="940" y="344" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">--env-file dropdown · default .env</text>
+        <rect x="120" y="256" width="840" height="112" fill="none" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <line x1="80" y1="276" x2="80" y2="364" stroke="#4f5d75" stroke-width="1"/>
+        <polygon points="76,276 84,276 80,268" fill="#4f5d75"/>
+        <text x="80" y="260" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">WINS</text>
+        <line x1="40" y1="392" x2="960" y2="392" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <text x="120" y="420" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">FILES</text>
+        <text x="240" y="420" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">compose.files setting, else COMPOSE_FILE, else the default file plus its override.</text>
+        <text x="120" y="448" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">VALUE-LESS</text>
+        <text x="240" y="448" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">FOO: takes the scope value. If unset in the override file, FOO is removed</text>
+        <text x="240" y="468" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">from the container, even when a lower layer sets it.</text>
+        <text x="120" y="496" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">MERGE TAGS</text>
+        <text x="240" y="496" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">!reset and !override drop what lower files set.</text>
+        <text x="120" y="524" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">ENV_FILE</text>
+        <text x="240" y="524" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">Its ${VAR} reads the scope, then environment, then earlier env_file lines.</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
