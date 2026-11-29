@@ -17,6 +17,18 @@ export function parseProfileList(text: string): string[] {
   return out;
 }
 
+/** Characters and sequences that would let a profile name act as a path: separators, `..`, NUL and a drive colon. */
+const UNSAFE_PROFILE_NAME = /[/\\\0:]|\.\./;
+
+/**
+ * Tells whether a profile name is safe to interpolate into `application-{name}.ext` file names.
+ * @param name Profile name.
+ * @returns False for names containing `/`, `\`, `..`, NUL or `:`.
+ */
+export function isValidProfileName(name: string): boolean {
+  return !UNSAFE_PROFILE_NAME.test(name);
+}
+
 /** Parsed profile expression: evaluates against the set of active profiles. */
 type ProfileNode = (active: ReadonlySet<string>) => boolean;
 
@@ -136,7 +148,13 @@ function expand(seed: readonly string[], groups: Record<string, string[]>, diagn
   const out = new Set<string>();
   const path = new Set<string>();
   let truncated = false;
+  let invalid = false;
+  /** Adds a profile and, depth-first, the members of its group; invalid names are skipped. */
   const visit = (name: string): void => {
+    if (!isValidProfileName(name)) {
+      invalid = true;
+      return;
+    }
     if (path.has(name)) {
       diagnostics.push({ severity: 'warning', message: `Profile group cycle involving '${name}'; ignoring the repeated reference` });
       return;
@@ -153,6 +171,9 @@ function expand(seed: readonly string[], groups: Record<string, string[]>, diagn
     path.delete(name);
   };
   for (const name of seed) visit(name);
+  if (invalid) {
+    diagnostics.push({ severity: 'warning', message: 'Ignored an invalid profile name' });
+  }
   if (truncated) {
     diagnostics.push({ severity: 'warning', message: `Profile expansion truncated at ${MAX_PROFILES} profiles` });
   }

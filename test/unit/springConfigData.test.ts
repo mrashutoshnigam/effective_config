@@ -304,6 +304,23 @@ describe('loadConfigData content', () => {
   });
 });
 
+/** Validates that a profile name can never select a file outside the config locations. */
+describe('loadConfigData profile name safety', () => {
+  /**
+   * Selecting `../../secret` must not read `secret.properties` next to the config files (the path a naive
+   * `application-${profile}.properties` join would normalize to). Expected: no layer from that file, it is
+   * not watched, and an `invalid profile name` warning is reported without quoting the name.
+   */
+  it('does not read files for a traversal profile name', async () => {
+    const r = await load({ [`${R}/application.properties`]: 'a=1\n', [`${R}/secret.properties`]: 'leak=1\n' }, ['../../secret']);
+    expect(r.layers.flatMap((l) => l.entries.map((e) => e.value))).toEqual(['1']);
+    expect(r.watchPaths.some((w) => w.includes('secret'))).toBe(false);
+    const warning = r.diagnostics.find((d) => d.severity === 'warning');
+    expect(warning?.message).toMatch(/invalid profile name/i);
+    expect(warning?.message).not.toContain('secret');
+  });
+});
+
 /** Validates the profile discovery used by the picker. */
 describe('describeConfigData', () => {
   /**
