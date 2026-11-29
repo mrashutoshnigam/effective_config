@@ -124,6 +124,33 @@ describe('readArtifactId', () => {
     expect(readArtifactId('<project><parent><groupId>g</groupId><artifactId>p</artifactId></parent><artifactId> child </artifactId></project>')).toBe('child');
     expect(readArtifactId('<project><parent><artifactId>p</artifactId></parent></project>')).toBeUndefined();
   });
+
+  /**
+   * Many unclosed `<parent>` tags must not cause quadratic scanning. Expected: 20,000 of them are
+   * processed in under 200 ms and the project's own artifactId is still found.
+   */
+  it('stays linear on many unclosed parent tags', () => {
+    const pom = `<project>${'<parent>'.repeat(20000)}<artifactId>x</artifactId></project>`;
+    const started = performance.now();
+    expect(readArtifactId(pom)).toBe('x');
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
+  /**
+   * Comments are removed before parents, so a commented-out `<parent>` or a `</parent>` inside a comment
+   * does not swallow the project's own artifactId. Expected: `me` in both cases.
+   */
+  it('handles commented-out parent tags', () => {
+    expect(readArtifactId('<project><!-- <parent><artifactId>old</artifactId></parent> --><artifactId>me</artifactId></project>')).toBe('me');
+    expect(readArtifactId('<project><parent><!-- </parent> --><artifactId>p</artifactId></parent><artifactId>me</artifactId></project>')).toBe('me');
+  });
+
+  /**
+   * A pom over 1 MiB is ignored. Expected: undefined, so discovery falls back to the directory name.
+   */
+  it('ignores poms over 1 MiB', () => {
+    expect(readArtifactId(`<project><artifactId>big</artifactId>${' '.repeat(1024 * 1024)}</project>`)).toBeUndefined();
+  });
 });
 
 describe('ownsSpringFileName', () => {

@@ -48,13 +48,66 @@ function isIgnored(dir: string, roots: string[]): boolean {
   return below.split('/').some((segment) => IGNORED_FOLDERS.includes(segment));
 }
 
+/** Poms larger than this are not read for an artifactId. */
+const MAX_POM_LENGTH = 1024 * 1024;
+
 /**
- * Reads the project's own `artifactId` from a `pom.xml`, ignoring the one inside `<parent>`.
+ * Removes every delimited region from text in a single linear pass; an unterminated opener ends the scan
+ * and the rest is kept.
+ * @param text Text to strip.
+ * @param findOpen Returns the start index of the next region at or after the given index, or -1.
+ * @param findClose Returns the index just past the end of the region that starts at the given index, or -1.
+ * @returns The text without the regions.
+ */
+function stripRegions(text: string, findOpen: (from: number) => number, findClose: (open: number) => number): string {
+  let out = '';
+  let from = 0;
+  for (;;) {
+    const open = findOpen(from);
+    const close = open < 0 ? -1 : findClose(open);
+    if (close < 0) {
+      return out + text.slice(from);
+    }
+    out += text.slice(from, open);
+    from = close;
+  }
+}
+
+/**
+ * Reads the project's own `artifactId` from a `pom.xml`, ignoring the one inside `<parent>`. Comments are
+ * removed first, then parent blocks, both in linear time. Poms over 1 MiB are not read.
  * @param pomXml Contents of the pom.
- * @returns The trimmed artifactId, or undefined when the project declares none.
+ * @returns The trimmed artifactId, or undefined when the project declares none (or the pom is too large).
  */
 export function readArtifactId(pomXml: string): string | undefined {
-  const withoutParent = pomXml.replace(/<parent\b[^>]*>[\s\S]*?<\/parent\s*>/gi, '').replace(/<!--[\s\S]*?-->/g, '');
+  if (pomXml.length > MAX_POM_LENGTH) {
+    return undefined;
+  }
+  const noComments = stripRegions(
+    pomXml,
+    (from) => pomXml.indexOf('<!--', from),
+    (open) => {
+      const end = pomXml.indexOf('-->', open + 4);
+      return end < 0 ? -1 : end + 3;
+    },
+  );
+  const lower = noComments.toLowerCase();
+  const withoutParent = stripRegions(
+    noComments,
+    (from) => {
+      for (let at = lower.indexOf('<parent', from); at >= 0; at = lower.indexOf('<parent', at + 7)) {
+        if (!/[a-z0-9_.-]/.test(lower[at + 7] ?? '')) {
+          return at;
+        }
+      }
+      return -1;
+    },
+    (open) => {
+      const closeTag = lower.indexOf('</parent', open);
+      const end = closeTag < 0 ? -1 : lower.indexOf('>', closeTag);
+      return end < 0 ? -1 : end + 1;
+    },
+  );
   const match = /<artifactId\s*>([^<]*)<\/artifactId\s*>/i.exec(withoutParent);
   const id = match?.[1]?.trim();
   return id ? id : undefined;
