@@ -219,7 +219,7 @@ export class PanelSession {
     if (!known) {
       return { kind: 'unknown' };
     }
-    const text = copyText(this.entries, keyPath, what, this.reveals.current(this.entries), this.description?.envVarSeparator);
+    const text = copyText(this.entries, keyPath, what, this.reveals.current(this.entries), this.description?.envVarSeparator, this.description?.keyStyle);
     return text === undefined ? { kind: 'masked' } : { kind: 'text', text };
   }
 
@@ -229,7 +229,7 @@ export class PanelSession {
    * @param revealAll True to include sensitive values in plain text (the caller must have confirmed).
    */
   exportContent(format: 'json' | 'env', revealAll: boolean): string {
-    return exportText(this.entries, format, revealAll, this.description?.envVarSeparator);
+    return exportText(this.entries, format, revealAll, this.description?.envVarSeparator, this.description?.keyStyle);
   }
 
   /** Resolves a location id handed out by the latest committed render. */

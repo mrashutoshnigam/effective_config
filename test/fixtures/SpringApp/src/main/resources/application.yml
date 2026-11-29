@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: spring-app
+  profiles:
+    include: cache
+    group:
+      dev: db
+  app:
+    greeting: hello-yaml
+server:
+  port: 8080
+my-app:
+  first-name: yaml-first
+  banner: ${spring.application.name}-banner
+feature:
+  flag: base
+  tier: base
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+server:
+  port: 8081
+feature:
+  flag: gated
+  tier: gated

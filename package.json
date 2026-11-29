@@ -1,7 +1,7 @@
 {
   "name": "effective-config",
   "displayName": "Effective Config Viewer",
-  "description": "Shows the merged .NET appsettings, Python .env, Node .env or Docker Compose service configuration for a chosen environment, with the source of every value.",
+  "description": "Shows the merged .NET appsettings, Python .env, Node .env, Spring Boot application.properties/yml or Docker Compose service configuration for a chosen environment, with the source of every value.",
   "version": "0.3.0",
   "publisher": "mrashutoshnigam",
   "icon": "media/icon.png",
@@ -33,6 +33,9 @@
     "nextjs",
     "docker",
     "docker compose",
+    "spring",
+    "spring boot",
+    "java",
     ".env",
     "config",
     "env",
@@ -60,13 +63,13 @@
       "explorer/context": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i"
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i"
         }
       ],
       "editor/title": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i",
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i",
           "group": "navigation"
         }
       ],

@@ -1,0 +1,4 @@
+config:
+  origin: file-config
+feature:
+  flag: file-config

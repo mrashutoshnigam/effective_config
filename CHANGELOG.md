@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Spring Boot support: Maven and Gradle projects with an `application.*` or `bootstrap.*` file are shown as `[Spring]` projects. The panel shows the effective configuration for the chosen active profiles in the Spring Boot 2.4+ default config data order, with the winner and override chain of every property. Covers `.properties` and YAML (multi-document files, `spring.config.activate.on-profile`), profile groups and includes, relaxed binding (`my-app.first-name`, `myApp.firstName` and `MYAPP_FIRSTNAME` are one property), `${placeholder:default}` resolution, OS environment variables, and the `env`, `envFile`, `vmArgs` and `args` of the Java configurations in `.vscode/launch.json`.
+- Spring files and build files get the Explorer and editor-title triggers.
+- Copy and export use Spring key and environment-variable names (`spring.datasource.url`, `SPRING_DATASOURCE_URL`) for Spring projects.
+
 - Docker Compose provider: folders with `compose.yaml` / `docker-compose.yml` are shown as `[Compose]` projects. The panel shows the environment of the chosen service: `env_file` entries, then `environment` per compose file (base, then override), with the winner and override chain of every variable.
 - Compose interpolation (`${VAR:-d}`, `${VAR:?e}`, `${VAR:+r}` and their unset-only forms, nested defaults, `$$`), with the OS over the selected env file. Missing `:?` variables are error diagnostics at their line, quoting the author's message as written so no secret is expanded into it; unset variables are warnings. `env_file` values also see the service's `environment` and earlier `env_file` lines, and a bare `KEY` line takes its value from them, as in compose-go. Relative `env_file` paths in override files resolve from the first compose file's folder.
 - The environment picker of a Compose project simulates `--env-file`. `COMPOSE_FILE`, `COMPOSE_PATH_SEPARATOR`, `COMPOSE_PROFILES`, `COMPOSE_ENV_FILES` and the `!reset` / `!override` merge tags are honoured.

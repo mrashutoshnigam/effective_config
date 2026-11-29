@@ -21,9 +21,9 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 
 - **Merged view, one panel.** The final config for a chosen environment, as a tree or a flat `Section:Key = value` list. Search by key or value.
 - **Provenance for every value.** See which layer won and the full override chain. Click a source to jump to the exact line that set it.
-- **.NET, Python, Node and Docker Compose, side by side.** .NET projects (`.csproj` + `appsettings.json`), Python projects (`.env` + a project marker), Node projects (`package.json` + `.env`) and Compose projects (`compose.yaml` or `docker-compose.yml`) share one switcher, tagged `[.NET]` / `[Python]` / `[Node]` / `[Compose]`.
-- **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation.
-- **Launch profiles.** Reads `launchSettings.json` (.NET) and `.vscode/launch.json` (Python); the profile preselects the environment.
+- **.NET, Python, Node, Docker Compose and Spring Boot, side by side.** .NET projects (`.csproj` + `appsettings.json`), Python projects (`.env` + a project marker), Node projects (`package.json` + `.env`), Compose projects (`compose.yaml` or `docker-compose.yml`) and Spring projects (`pom.xml` or `build.gradle` + `application.*`) share one switcher, tagged `[.NET]` / `[Python]` / `[Node]` / `[Compose]` / `[Spring]`.
+- **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation. Spring Boot: the 2.4+ config data order, then OS environment and the launch configuration.
+- **Launch profiles.** Reads `launchSettings.json` (.NET) and `.vscode/launch.json` (Python and Java); the profile preselects the environment.
 - **Secrets stay hidden.** Values from secret layers or matching a mask pattern are masked and never sent to the webview until you reveal them one at a time. Values expanded from a secret stay masked too.
 - **Copy & export.** Copy a value, key path, or env-var name. Export the merged result as nested JSON or flat `KEY=value`.
 - **Auto-refresh.** The panel updates when any source file changes, keeping your expanded and revealed state.
@@ -32,9 +32,10 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 
 - Command Palette → **Effective Config: Show Merged Configuration**
 - Right-click an `appsettings*.json`, `.csproj`, `.env`, `.env.*` or compose file (`compose.yaml`, `docker-compose.yml`, their `.yml`/`.yaml` variants and override files) in the Explorer
-- The editor-title button while an `appsettings*.json`, `.env*` or compose file is open
+- Right-click an `application*.properties|yml|yaml`, `bootstrap*` file, `pom.xml` or `build.gradle(.kts)` for a Spring project
+- The editor-title button while an `appsettings*.json`, `.env*`, compose or Spring config file is open
 
-Pick the project, launch profile and environment at the top of the panel. For a Compose project, the profile picker chooses the service and the environment picker chooses the env file.
+Pick the project, launch profile and environment at the top of the panel. For a Compose project, the profile picker chooses the service and the environment picker chooses the env file. For a Spring project, the profile picker chooses a Java launch configuration and the environment picker chooses the active profiles (comma-separated).
 
 ## How the merge works
 
@@ -87,6 +88,19 @@ Values are interpolated the way Compose does it. The OS environment wins over th
 - **Profiles:** a service gated by `profiles` stays in the picker. When none of its profiles is in `COMPOSE_PROFILES`, an info names the profiles it needs.
 
 Variable names are matched case-insensitively, as for Python and Node, so `PATH` and `Path` merge as one key.
+
+### Spring Boot (lowest priority first)
+The panel shows what the Spring `Environment` reports for the selected active profiles (the values actuator `/env` would show), under the label "Simulated — Spring Boot 2.4+ default config data order". Spring property names are matched case-insensitively as well.
+
+1. `bootstrap.*` files (the Spring Cloud bootstrap context is the parent).
+2. `application.*` files, location group by location group: first the classpath group (`src/main/resources/`, then `src/main/resources/config/`), then the file group (project folder, `config/`, `config/*/`). The file group beats the classpath group. Inside a group every `application-{profile}.*` file beats all base files, and `.properties` beats `.yml` / `.yaml` of the same name. A document gated by `spring.config.activate.on-profile` keeps its position inside its file, so it beats the earlier documents of that file but loses to every later file of the group, including all profile files.
+3. OS environment variables.
+4. The selected Java launch configuration: `envFile`, `env`, `vmArgs` (`-Dkey=value`) and `args` (`--key=value`).
+
+- **Profiles:** active profiles come from the environment picker. Its default is the first launch configuration's `spring.profiles.active` (from `env`, `vmArgs` or `args`), else `SPRING_PROFILES_ACTIVE`, else `spring.profiles.active` in the base files, else `default`. `spring.profiles.include` profiles (from the command line, system properties, launch `env`, `envFile`, OS environment and the files, added together, highest priority source first) come before the selected ones, and `spring.profiles.group.*` members follow their group. Duplicates and empty names are dropped.
+- **Relaxed binding:** `my-app.first-name`, `my-app.firstName` and `my_app.first_name` are one property, written in YAML or `.properties` alike, and `spring:\n  datasource.url` equals `spring.datasource.url`. OS variables match as Spring maps them: upper-case, `.` to `_`, dashes dropped (`my-app.first-name` is `MYAPP_FIRSTNAME`), `[0]` to `_0`.
+- **Placeholders:** `${name}` and `${name:default}` resolve against the merged result, then the OS and launch variables. Cycles and runaway expansion end with a diagnostic, and an unresolved placeholder stays as written with a warning. Copy and export use Spring names (`spring.datasource.url`, `SPRING_DATASOURCE_URL`).
+- **Not simulated:** `spring.config.import`, `spring.config.location`, `spring.config.additional-location` and `spring.config.name` and the pre-2.4 `spring.profiles` document key (one info per key, whether set in a file, the environment, `vmArgs` or `args`), `SPRING_APPLICATION_JSON`, JVM system properties that are not set in the launch configuration, `@PropertySource`, `@ConfigurationProperties` defaults and values computed in code, and Spring Cloud Config servers.
 
 ## Settings
 
