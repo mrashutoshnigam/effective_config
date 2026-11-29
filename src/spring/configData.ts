@@ -28,6 +28,12 @@ export interface ConfigDataOptions {
   workingDir: string;
   /** Hands out display keys; keys are registered in layer order, lowest first. */
   registry: SpringKeyRegistry;
+  /**
+   * `spring.profiles.include` read from a source above the config files (command line, system properties,
+   * environment). Spring reads a property from its highest-priority source, so when set it replaces the
+   * files' own includes; it keeps the order of file includes (before the selected profiles).
+   */
+  includeOverride?: string[];
 }
 
 /** Result of {@link loadConfigData}. */
@@ -275,7 +281,7 @@ export async function loadConfigData(options: ConfigDataOptions, selected: strin
   const defaults = listValue(merged, 'spring:profiles:default');
   const resolved = resolveProfiles({
     selected,
-    includes: listValue(merged, 'spring:profiles:include'),
+    includes: options.includeOverride ?? listValue(merged, 'spring:profiles:include'),
     groups: groupsOf(merged),
     defaultProfiles: defaults.length > 0 ? defaults : ['default'],
   });

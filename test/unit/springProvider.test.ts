@@ -253,3 +253,50 @@ describe('SpringProvider.buildLayers', () => {
     expect(result.watchPaths).toContain(path.join(W, 'app.env'));
   });
 });
+
+/** The `launch.json` path of the in-memory workspace. */
+const LAUNCH_FILE = fwd(path.join(W, '.vscode', 'launch.json'));
+
+/**
+ * Builds a provider whose only launch configuration is `X`, with an extra `application-extra` profile file.
+ * @param entry Fields of the `X` configuration besides type, name and projectName.
+ * @param options Options replacing the defaults.
+ * @param files Additional files.
+ * @returns The provider.
+ */
+const makeLaunch = (entry: Record<string, unknown>, options: Partial<SpringProviderOptions> = {}, files: Record<string, string> = {}): SpringProvider =>
+  make(options, {
+    [LAUNCH_FILE]: JSON.stringify({ configurations: [{ type: 'java', name: 'X', projectName: 'p', ...entry }] }),
+    [fwd(path.join(P, 'src', 'main', 'resources', 'application-extra.properties'))]: 'extra.key=1\n',
+    ...files,
+  });
+
+/** Validates profiles included from the OS environment and the launch configuration. */
+describe('SpringProvider launch and environment profile includes', () => {
+  /**
+   * Validates every source of `spring.profiles.include` outside the config files. Expected: for the OS
+   * environment, the configuration's `env`, its `envFile`, `vmArgs` and `args`, the included profile is loaded
+   * (its file contributes `extra.key`) and listed before the selected profile and its group, as for file includes.
+   */
+  it.each([
+    ['OS env', {}, { osEnv: { SPRING_PROFILES_INCLUDE: 'extra' } }, {}],
+    ['launch env', { env: { SPRING_PROFILES_INCLUDE: 'extra' } }, {}, {}],
+    ['envFile', { envFile: '${workspaceFolder}/inc.env' }, {}, { [fwd(path.join(W, 'inc.env'))]: 'SPRING_PROFILES_INCLUDE=extra\n' }],
+    ['vmArgs', { vmArgs: '-Dspring.profiles.include=extra' }, {}, {}],
+    ['args', { args: ['--spring.profiles.include=extra'] }, {}, {}],
+  ])('adds the profile included through %s', async (_name, entry, options, files) => {
+    const { build: result, byKey } = await build(makeLaunch(entry, options, files), { profile: 'X', environment: 'dev' });
+    expect(result.diagnostics).toContainEqual({ severity: 'info', message: 'Active profiles: extra, dev, db' });
+    expect(byKey.get('extra:key')?.value).toBe('1');
+  });
+
+  /**
+   * Validates precedence. Expected: an include on the command line replaces the file's `spring.profiles.include`
+   * (a property is read from its highest-priority source), so only the command line's profile is active.
+   */
+  it('lets a command-line include replace the file include', async () => {
+    const files = { [fwd(BASE)]: 'spring.profiles.include=fromfile\n' };
+    const { build: result } = await build(makeLaunch({ args: ['--spring.profiles.include=extra'] }, {}, files), { profile: 'X', environment: '' });
+    expect(result.diagnostics).toContainEqual({ severity: 'info', message: 'Active profiles: extra' });
+  });
+});

@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { mergeLayers } from '../engine/merge';
 import type { Diagnostic, Layer, LayerEntry } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
-import { parseDotenv } from '../sources/dotenv';
+import { parseDotenv, type DotenvEntry } from '../sources/dotenv';
 import type { FileSystem } from '../sources/fileSystem';
 import { describeConfigData, loadConfigData } from './configData';
 import { configAppliesTo, configProfiles, parseJavaLaunchConfigs, type JavaLaunchConfig } from './launchJson';
@@ -42,6 +42,14 @@ interface LaunchInfo {
   configs: JavaLaunchConfig[];
   /** Parse problems. */
   diagnostics: Diagnostic[];
+}
+
+/** A parsed `envFile` of a launch configuration. */
+interface EnvFile {
+  /** Absolute path of the file. */
+  path: string;
+  /** Assignments in source order. */
+  entries: DotenvEntry[];
 }
 
 /**
@@ -116,9 +124,18 @@ export class SpringProvider implements ConfigProvider {
       }
     }
 
+    const envFile = config === undefined ? undefined : await this.readEnvFile(config, diagnostics, watchPaths);
+    const externalIncludes = this.externalValue(config, envFile, 'spring.profiles.include', 'SPRING_PROFILES_INCLUDE');
+
     const registry = new SpringKeyRegistry();
     const data = await loadConfigData(
-      { fs, projectDir: project.dir, workingDir: config?.cwd ?? project.dir, registry },
+      {
+        fs,
+        projectDir: project.dir,
+        workingDir: config?.cwd ?? project.dir,
+        registry,
+        includeOverride: externalIncludes === undefined ? undefined : parseProfileList(externalIncludes),
+      },
       parseProfileList(selection.environment),
     );
     diagnostics.push(...data.diagnostics);
@@ -128,7 +145,7 @@ export class SpringProvider implements ConfigProvider {
     const osLayer = this.osLayer(registry);
     layers.push(osLayer);
     if (config) {
-      layers.push(...(await this.launchLayers(config, registry, diagnostics, watchPaths)));
+      layers.push(...this.launchLayers(config, envFile, registry));
     }
     this.noteApplicationJson(config, diagnostics);
     this.resolveAll(layers, registry, osLayer, diagnostics);
@@ -155,33 +172,65 @@ export class SpringProvider implements ConfigProvider {
   }
 
   /**
+   * Reads and parses the `envFile` of a launch configuration.
+   * @param config Selected configuration.
+   * @param diagnostics Receives a warning for a missing file and the parser's problems.
+   * @param watchPaths Receives the env file path.
+   * @returns The parsed file, or undefined when the configuration has none or it is missing.
+   */
+  private async readEnvFile(config: JavaLaunchConfig, diagnostics: Diagnostic[], watchPaths: string[]): Promise<EnvFile | undefined> {
+    if (config.envFile === undefined) {
+      return undefined;
+    }
+    watchPaths.push(config.envFile);
+    const text = await this.options.fs.readFile(config.envFile);
+    if (text === undefined) {
+      diagnostics.push({ severity: 'warning', message: `envFile not found: ${config.envFile}` });
+      return undefined;
+    }
+    const parsed = parseDotenv(text, config.envFile);
+    diagnostics.push(...parsed.diagnostics);
+    return { path: config.envFile, entries: parsed.entries };
+  }
+
+  /**
+   * Reads a Spring property from the sources outside the config files, in Spring's precedence order:
+   * command line, system properties, launch `env`, `envFile`, OS environment.
+   * @param config Selected configuration, if any.
+   * @param envFile Its parsed `envFile`, if any.
+   * @param property Property name, e.g. `spring.profiles.include`.
+   * @param envName Its environment variable form, e.g. `SPRING_PROFILES_INCLUDE`.
+   * @returns The value of the highest-priority source that sets it, or undefined when none does.
+   */
+  private externalValue(config: JavaLaunchConfig | undefined, envFile: EnvFile | undefined, property: string, envName: string): string | undefined {
+    const fromFile = envFile?.entries.filter((e) => e.name === envName).pop()?.value;
+    const { osEnv } = this.options;
+    return config?.commandLine[property]
+      ?? config?.systemProperties[property]
+      ?? config?.env[envName]
+      ?? fromFile
+      ?? (Object.hasOwn(osEnv, envName) ? osEnv[envName] : undefined);
+  }
+
+  /**
    * Builds the layers of a launch configuration, lowest priority first: `envFile`, `env`, system
    * properties, command line. Empty ones are dropped by the caller.
    * @param config Selected configuration.
+   * @param envFile Its parsed `envFile`, if any.
    * @param registry Key registry.
-   * @param diagnostics Receives problems reading the env file.
-   * @param watchPaths Receives the env file path.
    * @returns The layers.
    */
-  private async launchLayers(config: JavaLaunchConfig, registry: SpringKeyRegistry, diagnostics: Diagnostic[], watchPaths: string[]): Promise<Layer[]> {
+  private launchLayers(config: JavaLaunchConfig, envFile: EnvFile | undefined, registry: SpringKeyRegistry): Layer[] {
     const layers: Layer[] = [];
-    if (config.envFile !== undefined) {
-      watchPaths.push(config.envFile);
-      const text = await this.options.fs.readFile(config.envFile);
-      if (text === undefined) {
-        diagnostics.push({ severity: 'warning', message: `envFile not found: ${config.envFile}` });
-      } else {
-        const parsed = parseDotenv(text, config.envFile);
-        diagnostics.push(...parsed.diagnostics);
-        layers.push({
-          id: 'envFile',
-          label: `Env file (launch.json: ${config.name})`,
-          kind: 'envFile',
-          sensitive: path.basename(config.envFile).toLowerCase().includes('secret'),
-          filePath: config.envFile,
-          entries: parsed.entries.map((e): LayerEntry => ({ key: registry.envVarKey(e.name), value: e.value, location: e.location })),
-        });
-      }
+    if (envFile !== undefined) {
+      layers.push({
+        id: 'envFile',
+        label: `Env file (launch.json: ${config.name})`,
+        kind: 'envFile',
+        sensitive: path.basename(envFile.path).toLowerCase().includes('secret'),
+        filePath: envFile.path,
+        entries: envFile.entries.map((e): LayerEntry => ({ key: registry.envVarKey(e.name), value: e.value, location: e.location })),
+      });
     }
     layers.push(
       {
