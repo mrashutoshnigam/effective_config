@@ -100,14 +100,14 @@ export function formatKeyPath(key: string, style?: KeyStyle): string {
  * Formats a key as an environment variable name.
  * @param key Configuration key, e.g. `my-app:list:0`.
  * @param separator Separator replacing `:` when no style applies.
- * @param style Key style; `spring` upper-cases and turns dashes and `:` into `_`.
+ * @param style Key style; `spring` upper-cases, removes dashes and joins with `_`.
  * @returns The name (`MY_APP_LIST_0` in spring style), else `keyToEnvVarName(key, separator)`.
  */
 export function formatEnvVarName(key: string, separator: string, style?: KeyStyle): string {
   if (style !== 'spring') {
     return keyToEnvVarName(key, separator);
   }
-  return key.split(':').join('_').replace(/-/g, '_').toUpperCase();
+  return key.split(':').join('_').replace(/-/g, '').toUpperCase();
 }
 
 /**
