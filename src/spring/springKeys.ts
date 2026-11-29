@@ -11,7 +11,7 @@
  */
 
 /** Matches a segment made only of digits (a list index). */
-const INDEX_PATTERN = /^\d+$/;
+export const INDEX_PATTERN = /^\d+$/;
 
 /**
  * Splits a Spring property name into raw segments.

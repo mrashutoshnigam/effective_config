@@ -17,6 +17,7 @@ import { parseYamlLayer } from '../sources/yamlLayer';
 import { matchesProfiles, parseProfileList, resolveProfiles } from './profiles';
 import { parseProperties } from './properties';
 import { canonicalKey, parsePropertyName, yamlKeyToSegments, type SpringKeyRegistry } from './springKeys';
+import { unsimulatedPropertyKey } from './unsimulated';
 
 /** Inputs of {@link loadConfigData}. */
 export interface ConfigDataOptions {
@@ -46,6 +47,8 @@ export interface ConfigDataResult {
   diagnostics: Diagnostic[];
   /** Every candidate file for these profiles, existing or not. */
   watchPaths: string[];
+  /** Display names of the unsimulated keys already noted in {@link diagnostics}, one note per key. */
+  notedKeys: string[];
 }
 
 /** File extensions, lowest priority first (`.properties` wins over `.yml` over `.yaml`). */
@@ -62,14 +65,6 @@ const PROFILE_KEYS: ReadonlyArray<readonly [string, string]> = [
   ['spring:profiles:active', 'spring.profiles.active'],
   ['spring:profiles:include', 'spring.profiles.include'],
   ['spring:profiles:default', 'spring.profiles.default'],
-];
-
-/** Keys that redirect config data loading, which this simulation does not follow. */
-const UNSIMULATED_KEYS: ReadonlyArray<readonly [string, string]> = [
-  ['spring:config:import', 'spring.config.import'],
-  ['spring:config:location', 'spring.config.location'],
-  ['spring:config:additionallocation', 'spring.config.additional-location'],
-  ['spring:config:name', 'spring.config.name'],
 ];
 
 /** One property of a document, before key registration. */
@@ -329,10 +324,10 @@ export async function loadConfigData(options: ConfigDataOptions, selected: strin
         diagnostics.push({ severity: 'error', message: `${invalid[1]} is invalid in a profile-specific document and is ignored`, location: e.location });
         continue;
       }
-      const redirect = UNSIMULATED_KEYS.find(([prefix]) => isUnder(canonical, prefix));
-      if (redirect !== undefined && !noted.has(`${doc.abs}#${doc.index}#${redirect[0]}`)) {
-        noted.add(`${doc.abs}#${doc.index}#${redirect[0]}`);
-        diagnostics.push({ severity: 'info', message: `${redirect[1]} is not simulated; the files it points to are not loaded`, location: e.location });
+      const unsimulated = unsimulatedPropertyKey(e.segments, true);
+      if (unsimulated !== undefined && !noted.has(unsimulated.display)) {
+        noted.add(unsimulated.display);
+        diagnostics.push({ severity: 'info', message: unsimulated.message, location: e.location });
       }
       entries.push({ key: registry.register(e.segments), value: e.value, location: e.location });
     }
@@ -347,7 +342,7 @@ export async function loadConfigData(options: ConfigDataOptions, selected: strin
     });
   }
 
-  return { layers, active, diagnostics, watchPaths: [...watch] };
+  return { layers, active, diagnostics, watchPaths: [...watch], notedKeys: [...noted] };
 }
 
 /**

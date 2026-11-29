@@ -300,3 +300,41 @@ describe('SpringProvider launch and environment profile includes', () => {
     expect(result.diagnostics).toContainEqual({ severity: 'info', message: 'Active profiles: extra' });
   });
 });
+
+/** Validates the notes for keys this simulation does not follow. */
+describe('SpringProvider unsimulated keys', () => {
+  /**
+   * Returns the not-simulated notes of a build.
+   * @param result The build.
+   * @returns Messages of the info diagnostics that say something is not simulated.
+   */
+  const notes = (result: LayerBuild): string[] => result.diagnostics.filter((d) => d.severity === 'info' && d.message.includes('is not simulated;')).map((d) => d.message);
+
+  /**
+   * Validates detection outside files. Expected: `spring.config.location` and `spring.config.import` set in
+   * the OS env, launch `env`, `envFile`, `vmArgs` and `args` each give one note that does not quote the value.
+   */
+  it('notes spring.config keys set in env, envFile, vmArgs and args', async () => {
+    const provider = makeLaunch(
+      { env: { SPRING_CONFIG_IMPORT: 'optional:secret1' }, envFile: '${workspaceFolder}/x.env', vmArgs: '-Dspring.config.name=secret2', args: ['--spring.config.location=secret3'] },
+      { osEnv: { SPRING_CONFIG_ADDITIONALLOCATION: 'secret4' } },
+      { [fwd(path.join(W, 'x.env'))]: 'SPRING_APPLICATION_JSON={"a":"secret5"}\n' },
+    );
+    const { build: result } = await build(provider, { profile: 'X', environment: 'default' });
+    const messages = notes(result);
+    expect(messages.map((m) => m.split(' ')[0]).sort()).toEqual(
+      ['SPRING_APPLICATION_JSON', 'spring.config.additional-location', 'spring.config.import', 'spring.config.location', 'spring.config.name'].sort(),
+    );
+    expect(messages.join('\n')).not.toContain('secret');
+  });
+
+  /**
+   * Validates one note per key overall. Expected: `spring.config.import` set in a file, the OS env and the
+   * command line yields a single note.
+   */
+  it('emits one note per key across files and other sources', async () => {
+    const provider = makeLaunch({ args: ['--spring.config.import=a'] }, { osEnv: { SPRING_CONFIG_IMPORT: 'b' } }, { [fwd(BASE)]: 'spring.config.import=c\n' });
+    const { build: result } = await build(provider, { profile: 'X', environment: 'default' });
+    expect(notes(result).filter((m) => m.startsWith('spring.config.import'))).toHaveLength(1);
+  });
+});

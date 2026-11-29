@@ -292,6 +292,19 @@ describe('loadConfigData content', () => {
   });
 
   /**
+   * Validates the legacy `spring.profiles` document key (before Spring Boot 2.4) and de-duplication. Expected:
+   * it is noted once even when set in two documents, `spring.config.import` set in two documents is noted once,
+   * and `spring.profiles.active` is not flagged.
+   */
+  it('notes the legacy spring.profiles key and each key only once', async () => {
+    const r = await load({
+      [`${R}/application.yml`]: 'spring.profiles: dev\nspring.config.import: a\nspring.profiles.active: x\n---\nspring:\n  profiles:\n    - qa\n  config:\n    import: b\n',
+    });
+    const infos = r.diagnostics.filter((d) => d.severity === 'info' && /not simulated/i.test(d.message)).map((d) => d.message.split(' ')[0]);
+    expect(infos.sort()).toEqual(['spring.config.import', 'spring.profiles']);
+  });
+
+  /**
    * Validates watch paths. Expected: a missing profile file for the active profile is listed, as are the base files.
    */
   it('lists missing candidate files in watchPaths', async () => {

@@ -8,6 +8,7 @@ import { describeConfigData, loadConfigData } from './configData';
 import { configAppliesTo, configProfiles, parseJavaLaunchConfigs, type JavaLaunchConfig } from './launchJson';
 import { resolvePlaceholders } from './placeholders';
 import { parseProfileList } from './profiles';
+import { unsimulatedEnvKey, unsimulatedPropertyKey, type UnsimulatedKey } from './unsimulated';
 import { parsePropertyName, SpringKeyRegistry } from './springKeys';
 
 /** Construction options of {@link SpringProvider}. */
@@ -147,7 +148,7 @@ export class SpringProvider implements ConfigProvider {
     if (config) {
       layers.push(...this.launchLayers(config, envFile, registry));
     }
-    this.noteApplicationJson(config, diagnostics);
+    this.noteUnsimulated(config, envFile, new Set(data.notedKeys), diagnostics);
     this.resolveAll(layers, registry, osLayer, diagnostics);
 
     return { layers: layers.filter((l) => l.entries.length > 0), diagnostics, watchPaths };
@@ -259,13 +260,28 @@ export class SpringProvider implements ConfigProvider {
   }
 
   /**
-   * Adds an info when `SPRING_APPLICATION_JSON` is set, because its JSON is not read.
-   * @param config Selected configuration, whose `env` may also set it.
-   * @param diagnostics Receives the note.
+   * Adds one info per key this simulation does not follow (`spring.config.*`, legacy `spring.profiles`,
+   * `SPRING_APPLICATION_JSON`) that is set outside the config files: OS environment, launch `env`,
+   * `envFile`, system properties or command line. Keys already noted for a config file are skipped, so each
+   * key is noted once overall; messages never quote values.
+   * @param config Selected configuration, if any.
+   * @param envFile Its parsed `envFile`, if any.
+   * @param noted Display names already noted; extended with the new ones.
+   * @param diagnostics Receives the notes.
    */
-  private noteApplicationJson(config: JavaLaunchConfig | undefined, diagnostics: Diagnostic[]): void {
-    if (this.options.osEnv.SPRING_APPLICATION_JSON !== undefined || config?.env.SPRING_APPLICATION_JSON !== undefined) {
-      diagnostics.push({ severity: 'info', message: 'SPRING_APPLICATION_JSON is not simulated; its properties are not shown' });
+  private noteUnsimulated(config: JavaLaunchConfig | undefined, envFile: EnvFile | undefined, noted: Set<string>, diagnostics: Diagnostic[]): void {
+    const found: Array<UnsimulatedKey | undefined> = [
+      ...Object.keys(this.options.osEnv).map(unsimulatedEnvKey),
+      ...Object.keys(config?.env ?? {}).map(unsimulatedEnvKey),
+      ...(envFile?.entries ?? []).map((e) => unsimulatedEnvKey(e.name)),
+      ...Object.keys(config?.systemProperties ?? {}).map((k) => unsimulatedPropertyKey(parsePropertyName(k))),
+      ...Object.keys(config?.commandLine ?? {}).map((k) => unsimulatedPropertyKey(parsePropertyName(k))),
+    ];
+    for (const key of found) {
+      if (key !== undefined && !noted.has(key.display)) {
+        noted.add(key.display);
+        diagnostics.push({ severity: 'info', message: key.message });
+      }
     }
   }
 
