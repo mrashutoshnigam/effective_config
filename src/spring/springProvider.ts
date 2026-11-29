@@ -233,6 +233,9 @@ export class SpringProvider implements ConfigProvider {
     const merged = mergeLayers(layers, []);
     const byKey = new Map(merged.map((m) => [m.key.toLowerCase(), m]));
     const { osEnv } = this.options;
+    const osKeys = new Set(osLayer.entries.map((e) => e.key.toLowerCase()));
+    /** Last entry index per lower-cased key, for each layer; built once instead of scanning per placeholder. */
+    const lastIndex = layers.map((layer) => new Map(layer.entries.map((e, i) => [e.key.toLowerCase(), i])));
     /**
      * Looks a placeholder name up in the merged result, then in the unfiltered OS environment.
      * @param name Placeholder name.
@@ -249,7 +252,8 @@ export class SpringProvider implements ConfigProvider {
         return undefined;
       }
       const key = registry.envVarKey(name);
-      if (!osLayer.entries.some((e) => e.key.toLowerCase() === key.toLowerCase())) {
+      if (!osKeys.has(key.toLowerCase())) {
+        osKeys.add(key.toLowerCase());
         osLayer.entries.push({ key, value: raw });
       }
       return { value: raw, key };
@@ -280,7 +284,7 @@ export class SpringProvider implements ConfigProvider {
         diagnostics.push({ severity: 'info', message: `A JVM system property read by '${entry.key}' is not simulated`, location });
       }
       const layer = layers[entry.winner.layerIndex];
-      const at = layer.entries.map((e) => e.key.toLowerCase()).lastIndexOf(entry.key.toLowerCase());
+      const at = lastIndex[entry.winner.layerIndex].get(entry.key.toLowerCase())!;
       const written = layer.entries[at];
       layer.entries[at] = {
         ...written,
