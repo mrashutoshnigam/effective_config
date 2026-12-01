@@ -126,6 +126,7 @@ The panel shows the environment the kubelet gives one container of a static work
 - **Secrets:** `data` is base64-decoded, and `stringData` wins over `data`. Secret values, and `env` values built from them, are masked.
 - **`$(VAR)`** in an `env` value expands to a variable defined before it, from `envFrom` or an earlier `env` item. An unknown reference stays as written, and `$$` is a literal `$`, as in the kubelet.
 - **`fieldRef` and `resourceFieldRef`** values are only known in the cluster; they show as `<fieldRef: metadata.name>`.
+- **Case:** the container gets `Foo` and `FOO` as two variables, but the panel merges keys case-insensitively, like every other ecosystem, and shows them as one. A warning names such variables.
 
 ## Settings
 
