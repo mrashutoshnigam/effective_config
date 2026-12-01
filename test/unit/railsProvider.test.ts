@@ -107,6 +107,22 @@ describe('RailsProvider', () => {
     expect((await build(make(), { environment: 'development' })).build.diagnostics).toEqual([]);
     expect((await build(make({}, { '/r/Gemfile': "gem 'dotenv'\n" }), { environment: 'development' })).build.diagnostics).toEqual([]);
     const without = await build(make({}, { '/r/Gemfile': "gem 'rails'\n" }), { environment: 'development' });
-    expect(without.build.diagnostics).toEqual([{ severity: 'info', message: 'the Gemfile names neither dotenv nor dotenv-rails, so Rails loads no .env file without it' }]);
+    expect(without.build.diagnostics).toEqual([{ severity: 'info', message: 'the Gemfile names neither dotenv nor dotenv-rails, so Rails loads no .env file; only OS variables they name are shown' }]);
+  });
+
+  /**
+   * Validates that without the gem the `.env` files are not shown as effective, since Rails never reads
+   * them, while OS variables they name still are. Expected: no dotenv layer, LEVEL from the OS, and
+   * ONLY_BASE (set only in `.env`) absent; with no Gemfile at all, the same.
+   */
+  it('shows only OS variables when the Gemfile does not load dotenv', async () => {
+    for (const files of [{ '/r/Gemfile': "gem 'rails'\n" }, { '/r/Gemfile': undefined as unknown as string }]) {
+      const fs = Object.fromEntries(Object.entries({ ...FIXTURE, ...files }).filter(([, text]) => text !== undefined));
+      const provider = new RailsProvider({ fs: memoryFs(fs), osEnv: { LEVEL: 'os' } });
+      const { build: b, byKey } = await build(provider, { environment: 'development' });
+      expect(b.layers.map((l) => l.kind)).toEqual(['envOs']);
+      expect(byKey.get('LEVEL')?.value).toBe('os');
+      expect(byKey.has('ONLY_BASE')).toBe(false);
+    }
   });
 });
