@@ -35,6 +35,22 @@ export interface YamlLayerParseResult {
   tags: YamlTagRecord[];
   /** Flattened keys whose scalar was null (`FOO:`, `~`, `null`), unlike `""`; empty by default. */
   nullKeys: string[];
+  /**
+   * Every mapping and sequence below the root, in flattening order. Tells `{}` from `[]`, which both
+   * flatten to one null-valued entry, and a sequence from a mapping with numeric keys.
+   */
+  collections: YamlCollectionRecord[];
+}
+
+/** Kind of a YAML collection. */
+export type YamlCollectionKind = 'map' | 'seq';
+
+/** A mapping or sequence and the flattened key it was flattened to. */
+export interface YamlCollectionRecord {
+  /** Flattened key of the collection. */
+  key: string;
+  /** Whether it is a mapping or a sequence. */
+  kind: YamlCollectionKind;
 }
 
 /** Options of {@link parseYamlLayer}. */
@@ -225,6 +241,8 @@ class DocumentFlattener {
   readonly tags: YamlTagRecord[] = [];
   /** Flattened keys whose value was a null scalar, in flattening order. */
   readonly nullKeys: string[] = [];
+  /** Mappings and sequences below the root, in flattening order. */
+  readonly collections: YamlCollectionRecord[] = [];
 
   /**
    * Creates the flattener.
@@ -477,6 +495,9 @@ class DocumentFlattener {
     const origin = isAlias(node) ? this.anchorPaths.get(target) ?? inherited : inherited;
     this.recordTag(target, path);
     if (isMap(target)) {
+      if (path) {
+        this.collections.push({ key: path, kind: 'map' });
+      }
       this.active.add(target);
       const pairs = this.pairsOf(target, path, depth);
       if (pairs.length === 0 && path) {
@@ -494,6 +515,7 @@ class DocumentFlattener {
       }
       this.active.delete(target);
     } else if (isSeq(target)) {
+      this.collections.push({ key: path, kind: 'seq' });
       this.active.add(target);
       if (target.items.length === 0) {
         this.add(path, null, target, origin);
@@ -566,6 +588,7 @@ export function parseYamlLayer(text: string, filePath: string, options: YamlLaye
     diagnostics: [{ severity: 'error', message, location: loc(offset) }],
     tags: [],
     nullKeys: [],
+    collections: [],
   });
   /**
    * Reports parser warnings as one diagnostic, because the banner has one row per diagnostic.
@@ -592,6 +615,7 @@ export function parseYamlLayer(text: string, filePath: string, options: YamlLaye
       diagnostics: [{ severity: 'info', message: 'empty file', location: loc(0) }],
       tags: [],
       nullKeys: [],
+      collections: [],
     };
   }
 
@@ -605,6 +629,7 @@ export function parseYamlLayer(text: string, filePath: string, options: YamlLaye
       diagnostics: summarizeWarnings(problems.warnings),
       tags: flatteners.flatMap((f) => f.tags),
       nullKeys: flatteners.flatMap((f) => f.nullKeys),
+      collections: flatteners.flatMap((f) => f.collections),
     };
   } catch (error) {
     if (error instanceof YamlLayerError) {
