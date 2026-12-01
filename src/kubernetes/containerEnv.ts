@@ -161,5 +161,30 @@ export function buildContainerLayers(container: ContainerSpec, resources: readon
     }
     run.entries.push(entry);
   }
+  diagnostics.push(...caseCollisions(layers));
   return { layers, diagnostics };
+}
+
+/**
+ * Finds variable names that differ only in case. The kubelet keeps them as distinct variables (its
+ * environment map is keyed by the exact name), but the merge engine matches keys case-insensitively, so
+ * the panel would show one of them silently.
+ * @param layers The container's layers.
+ * @returns One warning per group of names, naming each spelling once in order of first use; no values.
+ */
+function caseCollisions(layers: readonly Layer[]): Diagnostic[] {
+  const spellings = new Map<string, string[]>();
+  for (const { key } of layers.flatMap((l) => l.entries)) {
+    const group = spellings.get(key.toLowerCase()) ?? [];
+    if (!group.includes(key)) {
+      group.push(key);
+    }
+    spellings.set(key.toLowerCase(), group);
+  }
+  return [...spellings.values()]
+    .filter((group) => group.length > 1)
+    .map((group) => ({
+      severity: 'warning' as const,
+      message: `${group.slice(0, -1).join(', ')} and ${group[group.length - 1]} differ only in case: the container gets each, but the panel shows them as one variable`,
+    }));
 }
