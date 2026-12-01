@@ -3,7 +3,7 @@
 [![Release (bump, tag & publish)](https://github.com/mrashutoshnigam/effective_config/actions/workflows/release.yml/badge.svg)](https://github.com/mrashutoshnigam/effective_config/actions/workflows/release.yml)
 [![Publish to VS Code Marketplace](https://github.com/mrashutoshnigam/effective_config/actions/workflows/publish.yml/badge.svg)](https://github.com/mrashutoshnigam/effective_config/actions/workflows/publish.yml)
 
-**See the exact configuration your .NET, Python, Node or Spring app, Docker Compose service, Helm chart or Kubernetes container will load — every value, and where it came from.**
+**See the exact configuration your .NET, Python, Node or Spring app, Docker Compose service, Helm chart, Kubernetes container, Laravel, Rails, Go (Viper) or Rust (config-rs) app will load — every value, and where it came from.**
 
 Config is spread across layers: `appsettings.json`, environment overrides, user secrets, `.env` files, OS variables, launch profiles. Effective Config Viewer merges them the way your framework does and shows you the final result in one panel — with the winning source of every value and the chain of what it overrode.
 
@@ -21,8 +21,8 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 
 - **Merged view, one panel.** The final config for a chosen environment, as a tree or a flat `Section:Key = value` list. Search by key or value.
 - **Provenance for every value.** See which layer won and the full override chain. Click a source to jump to the exact line that set it.
-- **.NET, Python, Node, Docker Compose, Spring Boot, Helm and Kubernetes, side by side.** .NET projects (`.csproj` + `appsettings.json`), Python projects (`.env` + a project marker), Node projects (`package.json` + `.env`), Compose projects (`compose.yaml` or `docker-compose.yml`), Spring projects (`pom.xml` or `build.gradle` + `application.*`), Helm charts (`Chart.yaml`) and folders of static Kubernetes manifests share one switcher, tagged `[.NET]` / `[Python]` / `[Node]` / `[Compose]` / `[Spring]` / `[Helm]` / `[K8s]`.
-- **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation. Spring Boot: the 2.4+ config data order, then OS environment and the launch configuration. Helm: `values.yaml` → `-f` files → `--set`, with Helm's list-replace rule. Kubernetes: `envFrom` → `env`, as the kubelet builds a container's environment.
+- **.NET, Python, Node, Docker Compose, Spring Boot, Helm and Kubernetes, side by side.** .NET projects (`.csproj` + `appsettings.json`), Python projects (`.env` + a project marker), Node projects (`package.json` + `.env`), Compose projects (`compose.yaml` or `docker-compose.yml`), Spring projects (`pom.xml` or `build.gradle` + `application.*`), Helm charts (`Chart.yaml`), folders of static Kubernetes manifests, Laravel (`artisan`), Rails (`config/application.rb`), Go modules using Viper and Rust crates using config-rs share one switcher, tagged `[.NET]` / `[Python]` / `[Node]` / `[Compose]` / `[Spring]` / `[Helm]` / `[K8s]` / `[Laravel]` / `[Rails]` / `[Go]` / `[Rust]`.
+- **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation. Spring Boot: the 2.4+ config data order, then OS environment and the launch configuration. Helm: `values.yaml` → `-f` files → `--set`, with Helm's list-replace rule. Kubernetes: `envFrom` → `env`, as the kubelet builds a container's environment. Laravel: `.env` or `.env.{APP_ENV}` instead. Rails: the dotenv-rails order. Viper: config file → overlay → env → flags. config-rs: config files → `APP__` variables.
 - **Launch profiles.** Reads `launchSettings.json` (.NET) and `.vscode/launch.json` (Python and Java); the profile preselects the environment.
 - **Secrets stay hidden.** Values from secret layers or matching a mask pattern are masked and never sent to the webview until you reveal them one at a time. Values expanded from a secret stay masked too.
 - **Copy & export.** Copy a value, key path, or env-var name. Export the merged result as nested JSON or flat `KEY=value`.
@@ -33,7 +33,7 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 - Command Palette → **Effective Config: Show Merged Configuration**
 - Right-click an `appsettings*.json`, `.csproj`, `.env`, `.env.*` or compose file (`compose.yaml`, `docker-compose.yml`, their `.yml`/`.yaml` variants and override files) in the Explorer
 - Right-click an `application*.properties|yml|yaml`, `bootstrap*` file, `pom.xml` or `build.gradle(.kts)` for a Spring project
-- Right-click a Helm `Chart.yaml`, `values.yaml` or `values-*.yaml` file
+- Right-click a Helm `Chart.yaml`, `values.yaml` or `values-*.yaml` file, or an `artisan`, `Gemfile`, `go.mod` or `Cargo.toml` file
 - The editor-title button while an `appsettings*.json`, `.env*`, compose, Spring or Helm values file is open
 
 Pick the project, launch profile and environment at the top of the panel. For a Compose project, the profile picker chooses the service and the environment picker chooses the env file. For a Spring project, the profile picker chooses a Java launch configuration and the environment picker chooses the active profiles (comma-separated). For a Helm chart, the environment picker chooses the values file passed as `-f`. For a Kubernetes folder, the profile picker chooses the container.
@@ -128,12 +128,50 @@ The panel shows the environment the kubelet gives one container of a static work
 - **`fieldRef` and `resourceFieldRef`** values are only known in the cluster; they show as `<fieldRef: metadata.name>`.
 - **Case:** the container gets `Foo` and `FOO` as two variables, but the panel merges keys case-insensitively, like every other ecosystem, and shows them as one. A warning names such variables.
 
+### Laravel (one env file; OS variables win)
+A folder holding `artisan` is a `[Laravel]` project. The environment picker is the shell's `APP_ENV`.
+
+1. Exactly one file: `.env.{APP_ENV}` when the shell sets `APP_ENV` and that file exists, else `.env`. This is Laravel's `checkForSpecificEnvironmentFile` rule: the specific file is loaded instead of `.env`, not on top of it. `(unset)` simulates a shell without `APP_ENV`.
+2. OS variables, which win (phpdotenv's immutable repository). The simulated shell `APP_ENV` shows as its own layer.
+
+`${VAR}` references expand as for Python. When `bootstrap/cache/config.php` exists, a warning says Laravel ignores `.env` until `php artisan config:clear`.
+
+### Rails (dotenv-rails, lowest priority first; OS variables win)
+A folder holding `config/application.rb` is a `[Rails]` project.
+
+1. `.env`, `.env.{env}`, `.env.local` (skipped in `test`), `.env.{env}.local`. dotenv never overrides, so the most specific file wins.
+2. OS variables, which win.
+
+The environment comes from `RAILS_ENV`, then `RACK_ENV`, in the OS only (Rails reads it before dotenv loads), else `development`. When the `Gemfile` names neither `dotenv` nor `dotenv-rails`, an info says Rails loads no `.env` file without it.
+
+### Go with Viper (lowest priority first)
+A folder whose `go.mod` requires `github.com/spf13/viper` is a `[Go]` project. The profile picker lists the Go configurations of `.vscode/launch.json`; the environment picker chooses an overlay file.
+
+1. The config file `ReadInConfig` finds: for each folder in `effectiveConfig.go.viper.configPaths`, the first `{configName}.json`, `.toml`, `.yaml` or `.yml`. When Viper would read another format first (`.hcl`, `.ini`, `.properties` and others), an info says it is not read here.
+2. The overlay `{configName}.{env}.{json,toml,yaml,yml}` next to it, merged as `MergeInConfig` does: maps merge, lists replace. `(none)` merges no overlay.
+3. `AutomaticEnv`: for every key of the config, the variable `PREFIX_` + the upper-cased key with `.` replaced by `effectiveConfig.go.viper.envKeyReplacer` (`SERVER_PORT` for `server.port`). OS variables first, then the profile's `envFile` and `env`. Empty values are skipped, as `AllowEmptyEnv` is off by default.
+4. The profile's `args` as flags (`--name=value`, `-name=value`, `--name value`, bare `--name` = `true`), keyed by flag name as `BindPFlags` does.
+
+Keys are shown as dotted paths (`server.port`). Defaults and `Set` calls in code, remote providers and flags bound under other names are not seen.
+
+### Rust with config-rs (lowest priority first)
+A folder whose `Cargo.toml` depends on `config` is a `[Rust]` project. The environment picker is the run mode substituted for `{env}`.
+
+1. Each file of `effectiveConfig.rust.configFiles` (default `config/default`, `config/{env}`, `config/local`, as in config-rs's hierarchical example). A name without extension matches `.toml`, `.json`, `.yaml` or `.yml` like `File::with_name`; when several exist, a warning names them. Missing files are skipped with an info. Tables merge and other values replace, as config-rs's path `set` does.
+2. `Environment::with_prefix`: every OS variable starting with `effectiveConfig.rust.envPrefix` and the prefix separator (matched case-insensitively), the rest lower-cased and split on `effectiveConfig.rust.envSeparator` (`APP__DATABASE__URL` sets `database.url`).
+
+The run mode comes from `RUN_MODE`, then `APP_ENV` (`effectiveConfig.rust.environmentVariables`), else `development`. TOML values keep their meaning (`1_000` shows as `1000`, dates in ISO form), and each value opens at its line.
+
 ## Settings
 
 | Setting | Default | Description |
 | --- | --- | --- |
 | `effectiveConfig.compose.files` | `[]` | Compose files to load, lowest first, like `docker compose -f`, relative to the project folder. A listed file that does not exist is an error. Empty uses `COMPOSE_FILE` or the default compose file and its override. Can be set per folder. |
 | `effectiveConfig.dotnet.jsonLayers` | `["appsettings.json", "appsettings.{env}.json", "appsettings.secrets.json"]` | JSON layers, lowest first. `{env}` = selected environment. A pattern containing `secret` is treated as sensitive. |
+| `effectiveConfig.go.viper.configName` | `"config"` | Viper config file name without extension, as `viper.SetConfigName`. Can be set per folder. |
+| `effectiveConfig.go.viper.configPaths` | `[".", "config"]` | Folders searched for the Viper config file, in order, relative to the `go.mod` folder. Can be set per folder. |
+| `effectiveConfig.go.viper.envKeyReplacer` | `"_"` | Text replacing `.` in variable names, as `viper.SetEnvKeyReplacer`; empty for none. Can be set per folder. |
+| `effectiveConfig.go.viper.envPrefix` | `""` | Viper variable prefix, as `viper.SetEnvPrefix`; empty for none. Can be set per folder. |
 | `effectiveConfig.helm.set` | `[]` | Helm `--set` values applied last, in order, e.g. `image.tag=v2,replicaCount=3`. Can be set per folder. |
 | `effectiveConfig.helm.valueFiles` | `[]` | Helm values files applied after the dropdown's file, lowest first, like `helm install -f`, relative to the chart folder. Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
@@ -143,6 +181,11 @@ The panel shows the environment the kubelet gives one container of a static work
 | `effectiveConfig.python.envPrefixes` | `[]` | OS variables with these prefixes are shown even when no file defines them. |
 | `effectiveConfig.python.nestedDelimiter` | `"__"` | Splits keys into the tree; empty string for flat keys. |
 | `effectiveConfig.python.environmentVariables` | `["APP_ENV", "ENV", "ENVIRONMENT", "PYTHON_ENV"]` | Variables, in order, that name the active environment. |
+| `effectiveConfig.rust.configFiles` | `["config/default", "config/{env}", "config/local"]` | config-rs file sources, lowest first, relative to the `Cargo.toml` folder; `{env}` = run mode. Can be set per folder. |
+| `effectiveConfig.rust.envPrefix` | `"APP"` | Prefix of the config-rs `Environment` source; empty reads no variables. Can be set per folder. |
+| `effectiveConfig.rust.envPrefixSeparator` | `""` | Text between prefix and key; empty uses the separator when set, else `_`. Can be set per folder. |
+| `effectiveConfig.rust.envSeparator` | `"__"` | Text splitting variable names into nested keys; empty keeps keys flat. Can be set per folder. |
+| `effectiveConfig.rust.environmentVariables` | `["RUN_MODE", "APP_ENV"]` | Variables, in order, that name the run mode. Can be set per folder. |
 
 ## Known limitations
 
@@ -158,9 +201,17 @@ The panel shows the environment the kubelet gives one container of a static work
 
 **Kubernetes:** only static manifests are read; files holding template syntax (`{{`) are skipped with an info. Kustomize overlays and patches, objects in other folders, `List` objects, service-link variables, the image's own `ENV` and anything the cluster injects are not reflected. Discovery reads at most 2000 YAML files of up to 1 MiB each.
 
+**Laravel:** `config/*.php` defaults and `env()` fallbacks, `php artisan --env`, and Laravel's own `.env` encryption are not reflected.
+
+**Rails:** credentials, `config/*.yml`, and Ruby dotenv's `$VAR` without braces and `$(command)` substitution are not reflected; `${VAR}` expands.
+
+**Go (Viper):** defaults, `Set`, remote key/value stores, `BindEnv` with other names, and `.hcl`, `.ini`, `.properties`, `.env` config formats are not reflected. Flag types are not known, so `-name value` is read as a value even for a boolean flag.
+
+**Rust (config-rs):** sources built differently in code, `try_parsing`, `list_separator` and `.ini`, `.ron`, `.json5` files are not reflected.
+
 ## Architecture
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has diagrams of the overall flow and of how .NET, Python, Node, Docker Compose, Helm and Kubernetes files are processed.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has diagrams of the overall flow and of how .NET, Python, Node, Docker Compose, Helm, Kubernetes, Laravel, Rails, Viper and config-rs files are processed.
 
 Styled HTML versions are listed below. The links open them through [htmlpreview.github.io](https://htmlpreview.github.io/), a third-party service.
 
