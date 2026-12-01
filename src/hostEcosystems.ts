@@ -4,12 +4,13 @@ import { DOTNET_ECOSYSTEM } from './dotnet/ecosystem';
 import type { Ecosystem } from './ecosystem';
 import { HELM_ECOSYSTEM } from './helm/ecosystem';
 import { KUBERNETES_ECOSYSTEM } from './kubernetes/ecosystem';
+import { LARAVEL_ECOSYSTEM } from './laravel/ecosystem';
 import { NODE_ECOSYSTEM } from './node/ecosystem';
 import { PYTHON_ECOSYSTEM } from './python/ecosystem';
 import { SPRING_ECOSYSTEM } from './spring/ecosystem';
 
 /** The registry behind {@link ECOSYSTEMS}. */
-const registry: Ecosystem[] = [DOTNET_ECOSYSTEM, NODE_ECOSYSTEM, COMPOSE_ECOSYSTEM, HELM_ECOSYSTEM, KUBERNETES_ECOSYSTEM, SPRING_ECOSYSTEM, PYTHON_ECOSYSTEM];
+const registry: Ecosystem[] = [DOTNET_ECOSYSTEM, NODE_ECOSYSTEM, COMPOSE_ECOSYSTEM, HELM_ECOSYSTEM, KUBERNETES_ECOSYSTEM, LARAVEL_ECOSYSTEM, SPRING_ECOSYSTEM, PYTHON_ECOSYSTEM];
 
 /**
  * The ecosystems this extension supports, in discovery order. The first entry is also the default
