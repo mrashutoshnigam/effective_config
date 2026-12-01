@@ -23,6 +23,17 @@ describe('formatKeyPath', () => {
   });
 
   /**
+   * Validates the helm style, which matches the `--set` path syntax: dots between segments, `[n]` for
+   * sequence indexes, and `\.` for a dot inside a key such as an annotation name.
+   * Expected: `image.tag`, `tolerations[0].key` and `podAnnotations.prometheus\.io/scrape`.
+   */
+  it('writes --set paths in helm style, escaping dots inside segments', () => {
+    expect(formatKeyPath('image:tag', 'helm')).toBe('image.tag');
+    expect(formatKeyPath('tolerations:0:key', 'helm')).toBe('tolerations[0].key');
+    expect(formatKeyPath('podAnnotations:prometheus.io/scrape', 'helm')).toBe('podAnnotations.prometheus\\.io/scrape');
+  });
+
+  /**
    * Validates that without a style the key is returned untouched.
    * Expected: `A:B:0` unchanged.
    */
@@ -40,6 +51,14 @@ describe('formatEnvVarName', () => {
   it('produces the Spring env form in spring style', () => {
     expect(formatEnvVarName('spring:datasource:url', '_', 'spring')).toBe('SPRING_DATASOURCE_URL');
     expect(formatEnvVarName('my-app:list:0', '_', 'spring')).toBe('MYAPP_LIST_0');
+  });
+
+  /**
+   * Validates that the helm style has no environment form of its own, since Helm values are not read
+   * from the environment. Expected: the separator conversion, `image__tag`.
+   */
+  it('uses the separator conversion in helm style', () => {
+    expect(formatEnvVarName('image:tag', '__', 'helm')).toBe('image__tag');
   });
 
   /**
