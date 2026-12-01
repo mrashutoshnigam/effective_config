@@ -155,6 +155,49 @@
           "scope": "resource",
           "description": "Helm values files applied after the file picked in the environment dropdown, lowest priority first, like `helm install -f`; relative to the chart folder."
         },
+        "effectiveConfig.rust.configFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "config/default",
+            "config/{env}",
+            "config/local"
+          ],
+          "scope": "resource",
+          "description": "config-rs file sources, lowest priority first, relative to the Cargo.toml folder. {env} is the run mode; a name without extension matches .toml, .json, .yaml or .yml, as File::with_name does."
+        },
+        "effectiveConfig.rust.envPrefix": {
+          "type": "string",
+          "default": "APP",
+          "scope": "resource",
+          "description": "Prefix of the config-rs Environment source, as Environment::with_prefix; empty reads no environment variables."
+        },
+        "effectiveConfig.rust.envPrefixSeparator": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Text between the prefix and the key, as Environment::prefix_separator; empty uses the separator when set, else '_'."
+        },
+        "effectiveConfig.rust.envSeparator": {
+          "type": "string",
+          "default": "__",
+          "scope": "resource",
+          "description": "Text splitting variable names into nested keys, as Environment::separator; empty keeps keys flat."
+        },
+        "effectiveConfig.rust.environmentVariables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "RUN_MODE",
+            "APP_ENV"
+          ],
+          "scope": "resource",
+          "description": "Variables, in priority order, that name the config-rs run mode substituted for {env}."
+        },
         "effectiveConfig.maskPatterns": {
           "type": "array",
           "items": {

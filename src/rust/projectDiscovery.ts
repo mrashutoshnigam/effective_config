@@ -1,0 +1,54 @@
+import * as path from 'node:path';
+import type { ProjectInfo } from '../provider';
+import type { FileSystem } from '../sources/fileSystem';
+
+/** Kind of a Rust crate using config-rs. */
+export const RUST_KIND = 'rust';
+
+/** Folder names under which crates are not projects (compared case-insensitively). */
+export const IGNORED_FOLDERS: readonly string[] = ['target', 'node_modules', '.git'];
+
+/** Workspace glob matching every crate manifest. */
+export const RUST_MARKER_GLOB = '**/Cargo.toml';
+
+/** Workspace glob excluding {@link IGNORED_FOLDERS}. */
+export const RUST_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
+
+/** A `config = ...` dependency line, or a `[dependencies.config]` table, in `Cargo.toml`. */
+const CONFIG_DEPENDENCY = /^\s*(config\s*=|\[(?:[\w-]+\.)?dependencies\.config\])/m;
+
+/**
+ * Tells whether a path lies inside an ignored folder.
+ * @param dir Directory to check.
+ * @returns True when one of its segments is in {@link IGNORED_FOLDERS}.
+ */
+function isIgnored(dir: string): boolean {
+  return dir.split(/[\\/]/).some((segment) => IGNORED_FOLDERS.includes(segment.toLowerCase()));
+}
+
+/**
+ * Finds crates that use config-rs: one project per `Cargo.toml` with a `config` dependency.
+ * @param markerPaths Absolute paths of the `Cargo.toml` files found in the workspace.
+ * @param fs File system to read them with.
+ * @returns Projects of {@link RUST_KIND}, identified by their `Cargo.toml`, sorted by name.
+ */
+export async function findConfigRsProjects(markerPaths: string[], fs: FileSystem): Promise<ProjectInfo[]> {
+  const candidates = markerPaths.filter((p) => path.basename(p) === 'Cargo.toml' && !isIgnored(path.dirname(p)));
+  const texts = await Promise.all(candidates.map((p) => fs.readFile(p)));
+  return candidates
+    .filter((_, i) => CONFIG_DEPENDENCY.test(texts[i] ?? ''))
+    .map((projectFile): ProjectInfo => {
+      const dir = path.dirname(projectFile);
+      return { id: projectFile, name: path.basename(dir), dir, projectFile, kind: RUST_KIND };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Tells whether a file belongs to a Rust project.
+ * @param fileName File name without directory.
+ * @returns True for `Cargo.toml`.
+ */
+export function ownsRustFileName(fileName: string): boolean {
+  return fileName === 'Cargo.toml';
+}

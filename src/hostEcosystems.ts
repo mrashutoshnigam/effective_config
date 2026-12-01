@@ -9,10 +9,11 @@ import { LARAVEL_ECOSYSTEM } from './laravel/ecosystem';
 import { NODE_ECOSYSTEM } from './node/ecosystem';
 import { PYTHON_ECOSYSTEM } from './python/ecosystem';
 import { RAILS_ECOSYSTEM } from './rails/ecosystem';
+import { RUST_ECOSYSTEM } from './rust/ecosystem';
 import { SPRING_ECOSYSTEM } from './spring/ecosystem';
 
 /** The registry behind {@link ECOSYSTEMS}. */
-const registry: Ecosystem[] = [DOTNET_ECOSYSTEM, NODE_ECOSYSTEM, COMPOSE_ECOSYSTEM, HELM_ECOSYSTEM, KUBERNETES_ECOSYSTEM, LARAVEL_ECOSYSTEM, RAILS_ECOSYSTEM, GO_ECOSYSTEM, SPRING_ECOSYSTEM, PYTHON_ECOSYSTEM];
+const registry: Ecosystem[] = [DOTNET_ECOSYSTEM, NODE_ECOSYSTEM, COMPOSE_ECOSYSTEM, HELM_ECOSYSTEM, KUBERNETES_ECOSYSTEM, LARAVEL_ECOSYSTEM, RAILS_ECOSYSTEM, GO_ECOSYSTEM, RUST_ECOSYSTEM, SPRING_ECOSYSTEM, PYTHON_ECOSYSTEM];
 
 /**
  * The ecosystems this extension supports, in discovery order. The first entry is also the default

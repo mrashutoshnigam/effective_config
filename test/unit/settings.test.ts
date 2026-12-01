@@ -81,6 +81,11 @@ describe('package.json contribution defaults', () => {
       'effectiveConfig.python.envPrefixes',
       'effectiveConfig.python.fileOverridesOs',
       'effectiveConfig.python.nestedDelimiter',
+      'effectiveConfig.rust.configFiles',
+      'effectiveConfig.rust.envPrefix',
+      'effectiveConfig.rust.envPrefixSeparator',
+      'effectiveConfig.rust.envSeparator',
+      'effectiveConfig.rust.environmentVariables',
     ].sort());
   });
 });
