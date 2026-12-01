@@ -158,7 +158,11 @@ export class ViperProvider implements ConfigProvider {
       defaultSelection: profiles.length > 0 ? { profile: profiles[0], environment: NO_OVERLAY } : { environment: NO_OVERLAY },
       mergeLabel: MERGE_LABEL,
       envVarSeparator: '_',
-      watchGlobs: ['go.mod', ...SUPPORTED_EXTENSIONS.map((ext) => `**/*.${ext}`), '.vscode/launch.json'],
+      watchGlobs: [
+        'go.mod',
+        '.vscode/launch.json',
+        ...this.options.settings.configPaths.map((p) => path.posix.join(p.replace(/\\/g, '/'), `${this.options.settings.configName}.*`)),
+      ],
       keyStyle: 'dotted',
     };
   }
