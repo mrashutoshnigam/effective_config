@@ -1,7 +1,7 @@
 {
   "name": "effective-config",
   "displayName": "Effective Config Viewer",
-  "description": "Shows the merged .NET appsettings, Python .env, Node .env, Spring Boot application.properties/yml, Docker Compose service, Helm values or Kubernetes container env configuration for a chosen environment, with the source of every value.",
+  "description": "Shows the merged .NET appsettings, Python .env, Node .env, Spring Boot application.properties/yml, Docker Compose service, Helm values, Kubernetes container env, Laravel, Rails, Go Viper or Rust config-rs configuration for a chosen environment, with the source of every value.",
   "version": "0.3.0",
   "publisher": "mrashutoshnigam",
   "icon": "media/icon.png",
@@ -37,6 +37,10 @@
     "helm values",
     "kubernetes",
     "configmap",
+    "laravel",
+    "rails",
+    "viper",
+    "config-rs",
     "spring",
     "spring boot",
     "java",
@@ -67,13 +71,13 @@
       "explorer/context": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i"
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i || resourceFilename =~ /^(artisan|go\\.mod|Cargo\\.toml|Gemfile)$/"
         }
       ],
       "editor/title": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i",
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i || resourceFilename =~ /^(artisan|go\\.mod|Cargo\\.toml|Gemfile)$/",
           "group": "navigation"
         }
       ],
