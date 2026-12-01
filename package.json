@@ -107,6 +107,36 @@
           ],
           "description": "JSON configuration layers, lowest priority first. {env} is replaced by the selected environment."
         },
+        "effectiveConfig.go.viper.configName": {
+          "type": "string",
+          "default": "config",
+          "scope": "resource",
+          "description": "Viper config file name without extension, as viper.SetConfigName. The environment dropdown lists {configName}.{env}.{json,toml,yaml,yml} overlays next to it."
+        },
+        "effectiveConfig.go.viper.configPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".",
+            "config"
+          ],
+          "scope": "resource",
+          "description": "Folders searched for the Viper config file in order, relative to the go.mod folder, as viper.AddConfigPath."
+        },
+        "effectiveConfig.go.viper.envKeyReplacer": {
+          "type": "string",
+          "default": "_",
+          "scope": "resource",
+          "description": "Text replacing '.' in environment variable names, as viper.SetEnvKeyReplacer; empty for no replacer."
+        },
+        "effectiveConfig.go.viper.envPrefix": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Viper environment variable prefix, as viper.SetEnvPrefix; empty for none."
+        },
         "effectiveConfig.helm.set": {
           "type": "array",
           "items": {

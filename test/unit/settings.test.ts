@@ -68,6 +68,10 @@ describe('package.json contribution defaults', () => {
     expect(keys).toEqual([
       'effectiveConfig.compose.files',
       'effectiveConfig.dotnet.jsonLayers',
+      'effectiveConfig.go.viper.configName',
+      'effectiveConfig.go.viper.configPaths',
+      'effectiveConfig.go.viper.envKeyReplacer',
+      'effectiveConfig.go.viper.envPrefix',
       'effectiveConfig.helm.set',
       'effectiveConfig.helm.valueFiles',
       'effectiveConfig.maskPatterns',
