@@ -1,0 +1,28 @@
+import * as vscode from 'vscode';
+import type { Ecosystem } from '../ecosystem';
+import { settingsSource } from '../hostServices';
+import { nodeFileSystem } from '../sources/fileSystem';
+import { HelmProvider } from './helmProvider';
+import { findHelmProjects, HELM_EXCLUDE_GLOB, HELM_KIND, HELM_MARKER_GLOB, ownsHelmFileName } from './projectDiscovery';
+import { readHelmSettings } from './settings';
+
+/**
+ * The Helm ecosystem: the values a chart's templates receive. Registered before Python, so a chart
+ * folder that also holds `.env` gets no Python fallback project.
+ */
+export const HELM_ECOSYSTEM: Ecosystem = {
+  kind: HELM_KIND,
+  tag: '[Helm]',
+  /** @inheritdoc */
+  async discover() {
+    const markers = await vscode.workspace.findFiles(HELM_MARKER_GLOB, HELM_EXCLUDE_GLOB);
+    return findHelmProjects(markers.map((u) => u.fsPath));
+  },
+  /** @inheritdoc */
+  createProvider(project) {
+    const { valueFiles, set } = readHelmSettings(settingsSource(vscode.Uri.file(project.dir)));
+    return new HelmProvider({ fs: nodeFileSystem, valueFiles, set });
+  },
+  /** @inheritdoc */
+  ownsFileName: ownsHelmFileName,
+};
