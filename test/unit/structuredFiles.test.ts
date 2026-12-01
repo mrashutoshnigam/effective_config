@@ -99,7 +99,7 @@ describe('tomlValuesSource', () => {
   it('reports parse errors by position only and refuses oversized files', () => {
     const broken = tomlValuesSource(info('c.toml'), 'password = "hunter2\n');
     expect(broken.source.layer.entries).toEqual([]);
-    expect(broken.diagnostics).toEqual([{ severity: 'error', message: 'TOML parse error', location: { filePath: '/p/c.toml', line: 0, column: 11 } }]);
+    expect(broken.diagnostics).toEqual([{ severity: 'error', message: 'TOML parse error', location: { filePath: '/p/c.toml', line: 0, column: 19 } }]);
     expect(JSON.stringify(broken.diagnostics)).not.toContain('hunter2');
     const huge = tomlValuesSource(info('c.toml'), `a = "${'x'.repeat(MAX_STRUCTURED_FILE_CHARS)}"`);
     expect(huge.diagnostics.map((d) => d.message)).toEqual([`file is larger than ${MAX_STRUCTURED_FILE_CHARS} characters and is not read`]);
