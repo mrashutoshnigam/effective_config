@@ -129,6 +129,17 @@ describe('parseSetValues', () => {
   });
 
   /**
+   * Validates that a malformed entry is skipped whole, as Helm rejects the whole flag: a valid pair
+   * before the bad one in the same entry must not leak into the result. Expected: only the other
+   * entry's value, and one error for entry 2.
+   */
+  it('skips an entry whole when a later pair in it is malformed', () => {
+    const { source, diagnostics } = parseSetValues(['ok=1', 'leak=1,bad']);
+    expect(source.layer.entries.map((e) => [e.key, e.value])).toEqual([['ok', '1']]);
+    expect(diagnostics.map((d) => d.message)).toEqual(['effectiveConfig.helm.set entry 2: key has no value']);
+  });
+
+  /**
    * Validates that an empty setting yields an empty layer. Expected: no entries, no shapes, no problems.
    */
   it('returns an empty layer for no entries', () => {

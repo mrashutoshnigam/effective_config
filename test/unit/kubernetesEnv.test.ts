@@ -167,6 +167,19 @@ describe('buildContainerLayers', () => {
   });
 
   /**
+   * Validates names that differ only in case. The kubelet keeps `Foo` and `FOO` as two variables, but
+   * the panel merges keys case-insensitively, so it shows one. Expected: one warning naming both
+   * spellings, once, and no value quoted.
+   */
+  it('warns when variable names differ only in case', () => {
+    const { build } = env(pod('    - name: a\n      env:\n        - {name: Foo, value: secret-a}\n        - {name: FOO, value: secret-b}\n        - {name: Foo, value: secret-c}\n'));
+    expect(build.diagnostics).toEqual([{
+      severity: 'warning',
+      message: 'Foo and FOO differ only in case: the container gets each, but the panel shows them as one variable',
+    }]);
+  });
+
+  /**
    * Validates a duplicate env name: the kubelet keeps the last. Expected: the later value wins with the
    * earlier one in its chain.
    */
