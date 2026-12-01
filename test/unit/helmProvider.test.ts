@@ -128,14 +128,14 @@ describe('readHelmSettings', () => {
 describe('HelmProvider.describe', () => {
   /**
    * Validates the pickers. Expected: no profiles; the dropdown offers `values.yaml` (chart defaults
-   * only) then the overlays; `values.yaml` is preselected; the helm key style and the watch globs.
+   * only) then the overlays; `values.yaml` is preselected; the dotted key style and the watch globs.
    */
   it('offers values.yaml and the overlays', async () => {
     const d = await make().describe(PROJECT);
     expect(d.profiles).toEqual([]);
     expect(d.environments).toEqual(['values.yaml', 'values-prod.yaml', 'values-secrets.yaml', 'values.staging.yml']);
     expect(d.defaultSelection).toEqual({ environment: 'values.yaml' });
-    expect(d.keyStyle).toBe('helm');
+    expect(d.keyStyle).toBe('dotted');
     expect(d.mergeLabel).toBe('Simulated — helm install (values.yaml, -f files, --set; lists replace, maps merge)');
     expect(d.watchGlobs).toEqual(['Chart.yaml', 'values.yaml', 'values-*.yaml', 'values-*.yml', 'values.*.yaml', 'values.*.yml']);
   });

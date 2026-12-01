@@ -1,6 +1,6 @@
 import { normalizeKey } from '../engine/keys';
 import type { Diagnostic, LayerEntry } from '../engine/types';
-import type { ValueShape, ValuesSource } from './values';
+import type { ValueShape, ValuesSource } from '../sources/structuredValues';
 
 /** Highest list index `--set` accepts, as Helm's `strvals.MaxIndex`. */
 export const MAX_SET_INDEX = 65536;
