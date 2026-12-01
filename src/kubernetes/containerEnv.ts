@@ -137,7 +137,9 @@ export function buildContainerLayers(container: ContainerSpec, resources: readon
     if (source.kind === 'value') {
       const expanded = expandDependentVars(source.value, (n) => defined.get(n));
       entry = { key: item.name, value: expanded.value, ...at, ...(expanded.references.length > 0 ? { references: expanded.references } : {}) };
-    } else if (source.kind === 'configMapKeyRef' || source.kind === 'secretKeyRef') {
+    } else if ('path' in source) {
+      entry = { key: item.name, value: `<${source.kind}: ${source.path}>`, ...at };
+    } else {
       const kind: DataKind = source.kind === 'configMapKeyRef' ? 'ConfigMap' : 'Secret';
       const object = findObject(resources, kind, source.name, namespace);
       const data: DataValue | undefined = object?.data.get(source.key);
@@ -150,8 +152,6 @@ export function buildContainerLayers(container: ContainerSpec, resources: readon
         continue;
       }
       entry = { key: item.name, value: data.value, ...at };
-    } else {
-      entry = { key: item.name, value: `<${source.kind}: ${source.path}>`, ...at };
     }
     defined.set(item.name, entry.value ?? '');
     const sensitive = source.kind === 'secretKeyRef';
