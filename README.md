@@ -142,7 +142,7 @@ A folder holding `config/application.rb` is a `[Rails]` project.
 1. `.env`, `.env.{env}`, `.env.local` (skipped in `test`), `.env.{env}.local`. dotenv never overrides, so the most specific file wins.
 2. OS variables, which win.
 
-The environment comes from `RAILS_ENV`, then `RACK_ENV`, in the OS only (Rails reads it before dotenv loads), else `development`. When the `Gemfile` names neither `dotenv` nor `dotenv-rails`, an info says Rails loads no `.env` file without it.
+The environment comes from `RAILS_ENV`, then `RACK_ENV`, in the OS only (Rails reads it before dotenv loads), else `development`. When the `Gemfile` names neither `dotenv` nor `dotenv-rails` (or there is no `Gemfile`), Rails loads no `.env` file: the files are left out, only OS variables they name are shown, and an info says so.
 
 ### Go with Viper (lowest priority first)
 A folder whose `go.mod` requires `github.com/spf13/viper` is a `[Go]` project. The profile picker lists the Go configurations of `.vscode/launch.json`; the environment picker chooses an overlay file.
