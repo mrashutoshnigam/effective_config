@@ -4,6 +4,12 @@
 
 ### Added
 
+- Helm support: folders with `Chart.yaml` are shown as `[Helm]` projects. The panel shows the values the chart's templates receive: `values.yaml`, the values file picked in the environment dropdown (`-f`), `effectiveConfig.helm.valueFiles` and `effectiveConfig.helm.set` (`--set`), with the winner and override chain of every value. Templates are not rendered.
+- Helm merge semantics: maps merge, while lists and other values replace the lower value whole (unlike .NET, which merges arrays by index), and `null` deletes a key; an info marks each replacement and deletion. `--set` supports dotted paths, `{a,b}` lists, `name[n]` indexes and `\.` / `\,` escapes. Keys are shown and copied as `--set` paths.
+- New settings `effectiveConfig.helm.valueFiles` and `effectiveConfig.helm.set`. `Chart.yaml` and values files get the Explorer and editor-title triggers.
+- Kubernetes support: folders holding a static Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, CronJob or Pod manifest are shown as `[K8s]` projects. The panel shows a container's environment as the kubelet builds it: `envFrom` ConfigMaps and Secrets (with `prefix`) in order, then `env`, with `configMapKeyRef` / `secretKeyRef` resolved from the folder's manifests, `$(VAR)` expansion, base64-decoded and masked Secret values, and errors for missing non-optional references.
+- Internal: `parseYamlLayer` reports the kind of every mapping and sequence (`collections`), and a `helm` key style formats `--set` paths.
+
 - Spring Boot support: Maven and Gradle projects with an `application.*` or `bootstrap.*` file are shown as `[Spring]` projects. The panel shows the effective configuration for the chosen active profiles in the Spring Boot 2.4+ default config data order, with the winner and override chain of every property. Covers `.properties` and YAML (multi-document files, `spring.config.activate.on-profile`), profile groups and includes, relaxed binding (`my-app.first-name`, `myApp.firstName` and `MYAPP_FIRSTNAME` are one property), `${placeholder:default}` resolution, OS environment variables, and the `env`, `envFile`, `vmArgs` and `args` of the Java configurations in `.vscode/launch.json`.
 - Spring files and build files get the Explorer and editor-title triggers.
 - Copy and export use Spring key and environment-variable names (`spring.datasource.url`, `SPRING_DATASOURCE_URL`) for Spring projects.
