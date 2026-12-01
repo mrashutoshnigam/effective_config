@@ -279,7 +279,9 @@ export function parseSetValues(entries: readonly string[]): SetValuesResult {
   const diagnostics: Diagnostic[] = [];
   entries.forEach((text, i) => {
     try {
-      for (const assignment of new SetEntryReader(text).read()) {
+      // Parse the whole entry before touching the tree, so a malformed pair skips the entry atomically.
+      const assignments = new SetEntryReader(text).read();
+      for (const assignment of assignments) {
         assign(root, assignment);
       }
     } catch (error) {
