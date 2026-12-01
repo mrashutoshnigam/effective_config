@@ -1,0 +1,13 @@
+replicaCount: 1
+image:
+  repository: nginx
+  tag: "1.25"
+tolerations:
+  - key: dedicated
+    operator: Exists
+  - key: spot
+    operator: Exists
+ingress:
+  enabled: false
+  hosts:
+    - chart.example.com

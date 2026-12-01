@@ -1,0 +1,7 @@
+replicaCount: 3
+image:
+  tag: "1.26"
+tolerations:
+  - key: prod-only
+    operator: Exists
+ingress: null

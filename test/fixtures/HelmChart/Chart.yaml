@@ -1,0 +1,4 @@
+apiVersion: v2
+name: helm-chart
+description: Fixture chart for the Helm values view.
+version: 0.1.0
