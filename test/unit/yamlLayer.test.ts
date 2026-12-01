@@ -638,10 +638,43 @@ describe('parseYamlLayer', () => {
       ['a plain file', 'a: 1\n'],
       ['a broken file', 'a: "x\n'],
       ['an empty file', ''],
-    ])('returns empty tags and nullKeys for %s', (_name, text) => {
+    ])('returns empty tags, nullKeys and collections for %s', (_name, text) => {
       const r = parseYamlLayer(text, 'f.yaml');
       expect(r.tags).toEqual([]);
       expect(r.nullKeys).toEqual([]);
+      expect(r.collections).toEqual([]);
+    });
+
+    /**
+     * Validates the collection kinds Helm's merge needs, since `{}` and `[]` flatten to the same
+     * null-valued entry. Expected: every mapping and sequence below the root with its kind, in flattening
+     * order, empty ones included; scalars and the root mapping are not listed.
+     */
+    it('lists the kind of every mapping and sequence in collections', () => {
+      const r = parseYamlLayer('image:\n  tag: v1\nlist: [a, {b: 1}]\nempty: {}\nnone: []\nx: 1\n', 'f.yaml');
+      expect(r.collections).toEqual([
+        { key: 'image', kind: 'map' },
+        { key: 'list', kind: 'seq' },
+        { key: 'list:1', kind: 'map' },
+        { key: 'empty', kind: 'map' },
+        { key: 'none', kind: 'seq' },
+      ]);
+    });
+
+    /**
+     * Validates collections reached through aliases and merge keys. Expected: the alias target's kind at
+     * the alias's key, and the merged mapping's children at their merged keys.
+     */
+    it('lists aliased and merged collections at their flattened keys', () => {
+      const r = parseYamlLayer('base: &b\n  ports: [80]\ncopy: *b\nmerged:\n  <<: *b\n', 'f.yaml');
+      expect(r.collections).toEqual([
+        { key: 'base', kind: 'map' },
+        { key: 'base:ports', kind: 'seq' },
+        { key: 'copy', kind: 'map' },
+        { key: 'copy:ports', kind: 'seq' },
+        { key: 'merged', kind: 'map' },
+        { key: 'merged:ports', kind: 'seq' },
+      ]);
     });
   });
 
