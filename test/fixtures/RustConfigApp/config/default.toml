@@ -1,0 +1,8 @@
+debug = false
+
+[database]
+url = "postgres://localhost/svc"
+pool = 5
+
+[server]
+hosts = ["a.example", "b.example"]

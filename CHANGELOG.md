@@ -4,6 +4,14 @@
 
 ### Added
 
+- Laravel support: folders with `artisan` are `[Laravel]` projects. The environment picker simulates the shell's `APP_ENV`: Laravel loads `.env.{APP_ENV}` instead of `.env` when it exists, and OS variables win. A cached configuration (`bootstrap/cache/config.php`) gives a warning.
+- Rails support: folders with `config/application.rb` are `[Rails]` projects, in dotenv-rails order (`.env` < `.env.{env}` < `.env.local` < `.env.{env}.local`, `.env.local` skipped in `test`, OS wins), with the environment from `RAILS_ENV` / `RACK_ENV` and a note when the Gemfile lacks dotenv.
+- Go support: modules requiring Viper are `[Go]` projects: the config file `ReadInConfig` finds (JSON, TOML, YAML), an optional `{configName}.{env}` overlay, `AutomaticEnv` with prefix and key replacer, and the env and flags of Go launch configurations. New settings `effectiveConfig.go.viper.configName`, `configPaths`, `envPrefix` and `envKeyReplacer`.
+- Rust support: crates depending on `config` are `[Rust]` projects: `config/default`, `config/{run mode}` and `config/local` in TOML, JSON or YAML, then `Environment::with_prefix("APP")` variables. New settings `effectiveConfig.rust.configFiles`, `envPrefix`, `envPrefixSeparator`, `envSeparator` and `environmentVariables`.
+- TOML configuration files are read with line provenance (new dependency `smol-toml`). Viper and config-rs merge like Helm: maps merge, lists replace.
+- `artisan`, `Gemfile`, `go.mod` and `Cargo.toml` get the Explorer and editor-title triggers.
+- Internal: Helm's replace merge moved to `src/sources/structuredValues.ts` (`applyReplaceMerge`); the `helm` key style is now `dotted`.
+
 - Helm support: folders with `Chart.yaml` are shown as `[Helm]` projects. The panel shows the values the chart's templates receive: `values.yaml`, the values file picked in the environment dropdown (`-f`), `effectiveConfig.helm.valueFiles` and `effectiveConfig.helm.set` (`--set`), with the winner and override chain of every value. Templates are not rendered.
 - Helm merge semantics: maps merge, while lists and other values replace the lower value whole (unlike .NET, which merges arrays by index), and `null` deletes a key; an info marks each replacement and deletion. `--set` supports dotted paths, `{a,b}` lists, `name[n]` indexes and `\.` / `\,` escapes. Keys are shown and copied as `--set` paths.
 - New settings `effectiveConfig.helm.valueFiles` and `effectiveConfig.helm.set`. `Chart.yaml` and values files get the Explorer and editor-title triggers.
