@@ -1,7 +1,7 @@
 {
   "name": "effective-config",
   "displayName": "Effective Config Viewer",
-  "description": "Shows the merged .NET appsettings, Python .env, Node .env, Spring Boot application.properties/yml or Docker Compose service configuration for a chosen environment, with the source of every value.",
+  "description": "Shows the merged .NET appsettings, Python .env, Node .env, Spring Boot application.properties/yml, Docker Compose service, Helm values or Kubernetes container env configuration for a chosen environment, with the source of every value.",
   "version": "0.3.0",
   "publisher": "mrashutoshnigam",
   "icon": "media/icon.png",
@@ -33,6 +33,10 @@
     "nextjs",
     "docker",
     "docker compose",
+    "helm",
+    "helm values",
+    "kubernetes",
+    "configmap",
     "spring",
     "spring boot",
     "java",
@@ -63,13 +67,13 @@
       "explorer/context": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i"
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i"
         }
       ],
       "editor/title": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i",
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i",
           "group": "navigation"
         }
       ],
@@ -102,6 +106,24 @@
             "appsettings.secrets.json"
           ],
           "description": "JSON configuration layers, lowest priority first. {env} is replaced by the selected environment."
+        },
+        "effectiveConfig.helm.set": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Helm `--set` values applied last, in order, e.g. `image.tag=v2,replicaCount=3`. Supports dotted paths, `{a,b}` lists, `name[0]` indexes and `\\.` / `\\,` escapes; `null` deletes a key."
+        },
+        "effectiveConfig.helm.valueFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Helm values files applied after the file picked in the environment dropdown, lowest priority first, like `helm install -f`; relative to the chart folder."
         },
         "effectiveConfig.maskPatterns": {
           "type": "array",

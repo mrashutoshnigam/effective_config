@@ -3,7 +3,7 @@
 [![Release (bump, tag & publish)](https://github.com/mrashutoshnigam/effective_config/actions/workflows/release.yml/badge.svg)](https://github.com/mrashutoshnigam/effective_config/actions/workflows/release.yml)
 [![Publish to VS Code Marketplace](https://github.com/mrashutoshnigam/effective_config/actions/workflows/publish.yml/badge.svg)](https://github.com/mrashutoshnigam/effective_config/actions/workflows/publish.yml)
 
-**See the exact configuration your .NET, Python or Node app, or Docker Compose service, will load — every value, and where it came from.**
+**See the exact configuration your .NET, Python, Node or Spring app, Docker Compose service, Helm chart or Kubernetes container will load — every value, and where it came from.**
 
 Config is spread across layers: `appsettings.json`, environment overrides, user secrets, `.env` files, OS variables, launch profiles. Effective Config Viewer merges them the way your framework does and shows you the final result in one panel — with the winning source of every value and the chain of what it overrode.
 
@@ -21,8 +21,8 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 
 - **Merged view, one panel.** The final config for a chosen environment, as a tree or a flat `Section:Key = value` list. Search by key or value.
 - **Provenance for every value.** See which layer won and the full override chain. Click a source to jump to the exact line that set it.
-- **.NET, Python, Node, Docker Compose and Spring Boot, side by side.** .NET projects (`.csproj` + `appsettings.json`), Python projects (`.env` + a project marker), Node projects (`package.json` + `.env`), Compose projects (`compose.yaml` or `docker-compose.yml`) and Spring projects (`pom.xml` or `build.gradle` + `application.*`) share one switcher, tagged `[.NET]` / `[Python]` / `[Node]` / `[Compose]` / `[Spring]`.
-- **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation. Spring Boot: the 2.4+ config data order, then OS environment and the launch configuration.
+- **.NET, Python, Node, Docker Compose, Spring Boot, Helm and Kubernetes, side by side.** .NET projects (`.csproj` + `appsettings.json`), Python projects (`.env` + a project marker), Node projects (`package.json` + `.env`), Compose projects (`compose.yaml` or `docker-compose.yml`), Spring projects (`pom.xml` or `build.gradle` + `application.*`), Helm charts (`Chart.yaml`) and folders of static Kubernetes manifests share one switcher, tagged `[.NET]` / `[Python]` / `[Node]` / `[Compose]` / `[Spring]` / `[Helm]` / `[K8s]`.
+- **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation. Spring Boot: the 2.4+ config data order, then OS environment and the launch configuration. Helm: `values.yaml` → `-f` files → `--set`, with Helm's list-replace rule. Kubernetes: `envFrom` → `env`, as the kubelet builds a container's environment.
 - **Launch profiles.** Reads `launchSettings.json` (.NET) and `.vscode/launch.json` (Python and Java); the profile preselects the environment.
 - **Secrets stay hidden.** Values from secret layers or matching a mask pattern are masked and never sent to the webview until you reveal them one at a time. Values expanded from a secret stay masked too.
 - **Copy & export.** Copy a value, key path, or env-var name. Export the merged result as nested JSON or flat `KEY=value`.
@@ -33,9 +33,10 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 - Command Palette → **Effective Config: Show Merged Configuration**
 - Right-click an `appsettings*.json`, `.csproj`, `.env`, `.env.*` or compose file (`compose.yaml`, `docker-compose.yml`, their `.yml`/`.yaml` variants and override files) in the Explorer
 - Right-click an `application*.properties|yml|yaml`, `bootstrap*` file, `pom.xml` or `build.gradle(.kts)` for a Spring project
-- The editor-title button while an `appsettings*.json`, `.env*`, compose or Spring config file is open
+- Right-click a Helm `Chart.yaml`, `values.yaml` or `values-*.yaml` file
+- The editor-title button while an `appsettings*.json`, `.env*`, compose, Spring or Helm values file is open
 
-Pick the project, launch profile and environment at the top of the panel. For a Compose project, the profile picker chooses the service and the environment picker chooses the env file. For a Spring project, the profile picker chooses a Java launch configuration and the environment picker chooses the active profiles (comma-separated).
+Pick the project, launch profile and environment at the top of the panel. For a Compose project, the profile picker chooses the service and the environment picker chooses the env file. For a Spring project, the profile picker chooses a Java launch configuration and the environment picker chooses the active profiles (comma-separated). For a Helm chart, the environment picker chooses the values file passed as `-f`. For a Kubernetes folder, the profile picker chooses the container.
 
 ## How the merge works
 
@@ -102,12 +103,39 @@ The panel shows what the Spring `Environment` reports for the selected active pr
 - **Placeholders:** `${name}` and `${name:default}` resolve against the merged result, then the OS and launch variables. Cycles and runaway expansion end with a diagnostic, and an unresolved placeholder stays as written with a warning. Copy and export use Spring names (`spring.datasource.url`, `SPRING_DATASOURCE_URL`).
 - **Not simulated:** `spring.config.import`, `spring.config.location`, `spring.config.additional-location` and `spring.config.name` and the pre-2.4 `spring.profiles` document key (one info per key, whether set in a file, the environment, `vmArgs` or `args`), `SPRING_APPLICATION_JSON`, JVM system properties that are not set in the launch configuration, `@PropertySource`, `@ConfigurationProperties` defaults and values computed in code, and Spring Cloud Config servers.
 
+### Helm (lowest priority first)
+The panel shows the values a chart's templates receive from `helm install`, under the label "Simulated — helm install". Templates are not rendered.
+
+1. The chart's `values.yaml`.
+2. The values file picked in the environment dropdown, like `-f`. It lists `values.yaml` (chart defaults only), then every `values-*.yaml` and `values.*.yaml` (`.yml` too) in the chart folder.
+3. Each file in `effectiveConfig.helm.valueFiles`, in order, like more `-f` flags. A listed file that does not exist is an error, as Helm fails.
+4. `effectiveConfig.helm.set`, like `--set`, in order.
+
+- **Lists replace, maps merge.** Helm merges two values only when both are maps. A list, a scalar, or a map over a non-map replaces the lower value whole. This differs from .NET, where arrays merge by index: an override with one toleration leaves one toleration, not the override's item plus the chart's second item. The replaced values are not in the override chain; an info at the replacing key names the files it replaced.
+- **`null` deletes.** `key: null` in any layer above `values.yaml` (or `--set key=null`) removes the key and everything below it, with an info. A `null` in `values.yaml` itself stays as an empty value.
+- **`--set` syntax:** `a.b=v`, comma-separated pairs, `{x,y}` lists, `name[0]` indexes, `\.` for a dot inside a key and `\,` for a comma in a value. All entries are parsed into one map, as Helm does, so `list[0]=x` in one entry and `list[1]=y` in another build one list, which still replaces the chart's list. A malformed entry is skipped with an error that names its position but not its text.
+- **Keys** are shown and copied as `--set` paths (`image.tag`, `tolerations[0].key`, `podAnnotations.prometheus\.io/scrape`). Values files named for secrets (`values-secrets.yaml`) are masked as a whole. Helm keys are case-sensitive, but the panel merges keys case-insensitively, like every other ecosystem, so `image` and `Image` show as one key.
+
+### Kubernetes (lowest priority first)
+The panel shows the environment the kubelet gives one container of a static workload manifest (Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, CronJob or Pod). A folder is a `[K8s]` project when one of its YAML files holds such a workload. Pick the container in the profile picker (`Deployment/web › app`; init containers as `› init:name`; ` (namespace)` when the workload names one).
+
+1. Each `envFrom` source, in order (`envFrom ConfigMap/name`, `envFrom Secret/name`, with its `prefix`). A later source wins for a repeated key.
+2. The container's `env`, in order. `env` wins over `envFrom`, and a later item over an earlier one with the same name.
+
+- **References** (`envFrom`, `configMapKeyRef`, `secretKeyRef`) resolve against the ConfigMaps and Secrets in the YAML files of the same folder, in the workload's namespace (`default` when unset). A missing object or key is an error, because the pod would not start, unless it is `optional: true`, which is an info.
+- **Secrets:** `data` is base64-decoded, and `stringData` wins over `data`. Secret values, and `env` values built from them, are masked.
+- **`$(VAR)`** in an `env` value expands to a variable defined before it, from `envFrom` or an earlier `env` item. An unknown reference stays as written, and `$$` is a literal `$`, as in the kubelet.
+- **`fieldRef` and `resourceFieldRef`** values are only known in the cluster; they show as `<fieldRef: metadata.name>`.
+- **Case:** the container gets `Foo` and `FOO` as two variables, but the panel merges keys case-insensitively, like every other ecosystem, and shows them as one. A warning names such variables.
+
 ## Settings
 
 | Setting | Default | Description |
 | --- | --- | --- |
 | `effectiveConfig.compose.files` | `[]` | Compose files to load, lowest first, like `docker compose -f`, relative to the project folder. A listed file that does not exist is an error. Empty uses `COMPOSE_FILE` or the default compose file and its override. Can be set per folder. |
 | `effectiveConfig.dotnet.jsonLayers` | `["appsettings.json", "appsettings.{env}.json", "appsettings.secrets.json"]` | JSON layers, lowest first. `{env}` = selected environment. A pattern containing `secret` is treated as sensitive. |
+| `effectiveConfig.helm.set` | `[]` | Helm `--set` values applied last, in order, e.g. `image.tag=v2,replicaCount=3`. Can be set per folder. |
+| `effectiveConfig.helm.valueFiles` | `[]` | Helm values files applied after the dropdown's file, lowest first, like `helm install -f`, relative to the chart folder. Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
 | `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |
@@ -126,9 +154,13 @@ The panel shows what the Spring `Environment` reports for the selected active pr
 
 **Docker Compose:** `extends`, top-level `include` (an info says so), Dockerfile `ENV`, `docker compose run -e`, `secrets` / `configs`, `-p` and `env_file` `format: raw` are not simulated. Only the first file in `COMPOSE_ENV_FILES` is used, and env files resolve from the project folder rather than the working directory. `!reset` and `!override` on other fields are accepted and ignored.
 
+**Helm:** templates are not rendered, so only values are shown. `values.schema.json`, subchart and `global` values, `--set-string`, `--set-file`, `--set-json`, `--set-literal` and `--reuse-values` are not simulated. `--set` values stay text (Helm types `true` or `3`), except `null`.
+
+**Kubernetes:** only static manifests are read; files holding template syntax (`{{`) are skipped with an info. Kustomize overlays and patches, objects in other folders, `List` objects, service-link variables, the image's own `ENV` and anything the cluster injects are not reflected. Discovery reads at most 2000 YAML files of up to 1 MiB each.
+
 ## Architecture
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has diagrams of the overall flow and of how .NET, Python, Node and Docker Compose files are processed.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has diagrams of the overall flow and of how .NET, Python, Node, Docker Compose, Helm and Kubernetes files are processed.
 
 Styled HTML versions are listed below. The links open them through [htmlpreview.github.io](https://htmlpreview.github.io/), a third-party service.
 

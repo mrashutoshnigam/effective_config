@@ -68,6 +68,8 @@ describe('package.json contribution defaults', () => {
     expect(keys).toEqual([
       'effectiveConfig.compose.files',
       'effectiveConfig.dotnet.jsonLayers',
+      'effectiveConfig.helm.set',
+      'effectiveConfig.helm.valueFiles',
       'effectiveConfig.maskPatterns',
       'effectiveConfig.node.framework',
       'effectiveConfig.python.envFiles',

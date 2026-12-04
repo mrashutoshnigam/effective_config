@@ -7,6 +7,8 @@ How Effective Config Viewer turns a project's files into the merged view. Nothin
 - [Python](#python)
 - [Node](#node)
 - [Docker Compose](#docker-compose)
+- [Helm](#helm)
+- [Kubernetes](#kubernetes)
 
 Each section also links to styled HTML versions of its diagrams. The links open them through [htmlpreview.github.io](https://htmlpreview.github.io/), a third-party service.
 
@@ -171,3 +173,60 @@ flowchart LR
 - **File selection:** `effectiveConfig.compose.files`, else `COMPOSE_FILE`, else the default file and its override.
 - **Order, lowest first:** `env_file` entries, then each file's `environment`, base before override.
 - **Scope:** the selected env file and the OS (OS wins) supply variable values. They are not container layers themselves.
+
+## Helm
+
+```mermaid
+flowchart LR
+    subgraph inputs["Chart files and settings"]
+        chart["Chart.yaml"]
+        defaults["values.yaml"]
+        overlay["Selected values file"]
+        files["helm.valueFiles"]
+        set["helm.set"]
+    end
+    subgraph provider["HelmProvider (helmProvider.ts)"]
+        yaml["values.ts + yamlLayer.ts<br/>entries and shape per key"]
+        strvals["setValues.ts<br/>--set into one map"]
+        coalesce["values.ts applyHelmMerge<br/>lists replace, null deletes"]
+    end
+    chart --> discovery["Discovery<br/>projectDiscovery.ts"]
+    discovery -->|project| provider
+    defaults --> yaml
+    overlay --> yaml
+    files --> yaml
+    set --> strvals
+    yaml --> coalesce
+    strvals --> coalesce
+    provider -->|layers| merge["Merge engine"]
+    merge --> panel["Panel"]
+```
+
+- **Discovery:** one project per folder holding `Chart.yaml`.
+- **Order, lowest first:** `values.yaml`, the dropdown's values file, `effectiveConfig.helm.valueFiles`, `effectiveConfig.helm.set`.
+- **Replace rule:** the engine merges flat keys, so lists would merge by index. `applyHelmMerge` drops lower entries wherever a higher layer is not a map (or the lower one is not), before the layers reach the engine.
+
+## Kubernetes
+
+```mermaid
+flowchart LR
+    subgraph inputs["Manifest folder"]
+        workload["Workload manifests"]
+        data["ConfigMaps and Secrets"]
+    end
+    subgraph provider["KubernetesProvider (kubernetesProvider.ts)"]
+        manifests["manifests.ts + yamlLayer.ts<br/>containers and data objects"]
+        env["containerEnv.ts<br/>envFrom, env, valueFrom, $(VAR)"]
+    end
+    workload --> discovery["Discovery<br/>projectDiscovery.ts"]
+    discovery -->|project| provider
+    workload --> manifests
+    data --> manifests
+    manifests --> env
+    provider -->|layers| merge["Merge engine"]
+    merge --> panel["Panel"]
+```
+
+- **Discovery:** one project per folder whose YAML holds a static workload (no `{{`), at most 2000 files of up to 1 MiB.
+- **Profiles:** one per container, `Kind/name › container`.
+- **Order, lowest first:** each `envFrom` source, then `env` in runs of plain and `secretKeyRef` values, so Secret values stay masked.

@@ -4,8 +4,11 @@
  */
 export type LayerKind = 'json' | 'userSecrets' | 'envOs' | 'envProfile' | 'commandLine' | 'dotenv' | 'envFile' | (string & {});
 
-/** How a host renders key paths and env var names; `spring` uses dotted paths and Spring's env form. */
-export type KeyStyle = 'spring';
+/**
+ * How a host renders key paths and env var names; `spring` uses dotted paths and Spring's env form, `helm`
+ * uses Helm's `--set` path syntax and the default env form.
+ */
+export type KeyStyle = 'spring' | 'helm';
 
 /** A position inside a source file. `line` and `column` are 0-based. */
 export interface SourceLocation {
