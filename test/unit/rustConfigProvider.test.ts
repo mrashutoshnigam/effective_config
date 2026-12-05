@@ -127,6 +127,18 @@ describe('ConfigRsProvider', () => {
    * Validates file resolution problems. Expected: a missing file is an info; two formats of one name are
    * a warning naming both; a format this extension cannot read is an info.
    */
+  /**
+   * Validates the secret-file rule shared with Helm and the file layers of other languages. Expected:
+   * a `configFiles` entry resolving to `config/secrets.toml` gives a sensitive layer whose values are
+   * masked even when their keys match no mask pattern; the other files stay unmasked.
+   */
+  it('marks a config file whose path names secret as sensitive', async () => {
+    const settings = { ...DEFAULT_CONFIG_RS_SETTINGS, configFiles: ['config/default', 'config/secrets'] };
+    const { build: b, byKey } = await build(make({ settings }, { '/c/config/secrets.toml': 'api_url = "https://x"\n' }), { environment: 'development' });
+    expect(b.layers.map((l) => [l.label, l.sensitive])).toEqual([['config/default.toml', false], ['config/secrets.toml', true]]);
+    expect(byKey.get('api_url')?.sensitive).toBe(true);
+  });
+
   it('reports missing, ambiguous and unreadable config files', async () => {
     const { build: b } = await build(make({}, { '/c/config/default.yaml': 'debug: true\n', '/c/config/local.ron': '()' }), { environment: 'staging' });
     expect(b.diagnostics.map((d) => [d.severity, d.message])).toEqual([

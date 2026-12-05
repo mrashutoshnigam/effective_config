@@ -60,6 +60,19 @@ describe('parseFlagArgs', () => {
       { name: 'a', value: '1' }, { name: 'b', value: '2' }, { name: 'c', value: '3' }, { name: 'd', value: 'true' },
     ]);
   });
+
+  /**
+   * Validates that negative numbers after a flag are its value, as Go's flag syntax allows `-flag x` for
+   * non-boolean flags. Expected: `--timeout -1`, `--ratio -0.5` and `--wait -1.5s` take the negative
+   * tokens as values instead of reading them as flags named `1`, `0.5` and `1.5s`; a following `-v` is
+   * still a bare flag.
+   */
+  it('keeps negative numbers after a flag as its value', () => {
+    expect(parseFlagArgs(['--timeout', '-1', '--ratio', '-0.5', '--wait', '-1.5s', '--offset', '-.5', '-v'])).toEqual([
+      { name: 'timeout', value: '-1' }, { name: 'ratio', value: '-0.5' }, { name: 'wait', value: '-1.5s' },
+      { name: 'offset', value: '-.5' }, { name: 'v', value: 'true' },
+    ]);
+  });
 });
 
 describe('parseGoLaunchConfigs', () => {
@@ -130,6 +143,19 @@ describe('ViperProvider', () => {
    * Validates the config file alone. Expected: `config/config.yaml` found through the second search path,
    * values located there, and no other layer without a profile or environment variables.
    */
+  /**
+   * Validates the secret-file rule shared with Helm and the file layers of other languages. Expected:
+   * when Viper reads a config file whose path names "secret", its layer is sensitive, so every value from
+   * it is masked even when its key matches no mask pattern.
+   */
+  it('marks a config file whose path names secret as sensitive', async () => {
+    const fs = memoryFs({ '/g/go.mod': FIXTURE['/g/go.mod'], '/g/secrets/config.yaml': 'api:\n  url: https://x\n' });
+    const provider = make({ fs, settings: { ...DEFAULT_VIPER_SETTINGS, configPaths: ['secrets'] } });
+    const { build: b, byKey } = await build(provider, { environment: NO_OVERLAY });
+    expect(b.layers.map((l) => [l.label, l.sensitive])).toEqual([['secrets/config.yaml', true]]);
+    expect(byKey.get('api:url')?.sensitive).toBe(true);
+  });
+
   it('reads the config file Viper finds', async () => {
     const { build: b, byKey } = await build(make(), { environment: NO_OVERLAY });
     expect(b.layers.map((l) => l.label)).toEqual(['config/config.yaml']);
