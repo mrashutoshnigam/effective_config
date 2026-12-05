@@ -2,7 +2,7 @@
   "name": "effective-config",
   "displayName": "Effective Config Viewer",
   "description": "Shows the merged .NET appsettings, Python .env, Node .env, Spring Boot application.properties/yml, Docker Compose service, Helm values, Kubernetes container env, Laravel, Rails, Go Viper or Rust config-rs configuration for a chosen environment, with the source of every value.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "mrashutoshnigam",
   "icon": "media/icon.png",
   "repository": {
