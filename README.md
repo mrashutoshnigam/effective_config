@@ -150,14 +150,14 @@ A folder whose `go.mod` requires `github.com/spf13/viper` is a `[Go]` project. T
 1. The config file `ReadInConfig` finds: for each folder in `effectiveConfig.go.viper.configPaths`, the first `{configName}.json`, `.toml`, `.yaml` or `.yml`. When Viper would read another format first (`.hcl`, `.ini`, `.properties` and others), an info says it is not read here.
 2. The overlay `{configName}.{env}.{json,toml,yaml,yml}` next to it, merged as `MergeInConfig` does: maps merge, lists replace. `(none)` merges no overlay.
 3. `AutomaticEnv`: for every key of the config, the variable `PREFIX_` + the upper-cased key with `.` replaced by `effectiveConfig.go.viper.envKeyReplacer` (`SERVER_PORT` for `server.port`). OS variables first, then the profile's `envFile` and `env`. Empty values are skipped, as `AllowEmptyEnv` is off by default.
-4. The profile's `args` as flags (`--name=value`, `-name=value`, `--name value`, bare `--name` = `true`), keyed by flag name as `BindPFlags` does.
+4. The profile's `args` as flags (`--name=value`, `-name=value`, `--name value`, bare `--name` = `true`; a negative number such as `--timeout -1` is the value), keyed by flag name as `BindPFlags` does.
 
-Keys are shown as dotted paths (`server.port`). Defaults and `Set` calls in code, remote providers and flags bound under other names are not seen.
+Keys are shown as dotted paths (`server.port`). A config file whose path names `secret` is masked as a whole. Defaults and `Set` calls in code, remote providers and flags bound under other names are not seen.
 
 ### Rust with config-rs (lowest priority first)
 A folder whose `Cargo.toml` depends on `config` is a `[Rust]` project. The environment picker is the run mode substituted for `{env}`.
 
-1. Each file of `effectiveConfig.rust.configFiles` (default `config/default`, `config/{env}`, `config/local`, as in config-rs's hierarchical example). A name without extension matches `.toml`, `.json`, `.yaml` or `.yml` like `File::with_name`; when several exist, a warning names them. Missing files are skipped with an info. Tables merge and other values replace, as config-rs's path `set` does.
+1. Each file of `effectiveConfig.rust.configFiles` (default `config/default`, `config/{env}`, `config/local`, as in config-rs's hierarchical example). A name without extension matches `.toml`, `.json`, `.yaml` or `.yml` like `File::with_name`; when several exist, a warning names them. Missing files are skipped with an info. A file whose path names `secret` is masked as a whole. Tables merge and other values replace, as config-rs's path `set` does.
 2. `Environment::with_prefix`: every OS variable starting with `effectiveConfig.rust.envPrefix` and the prefix separator (matched case-insensitively), the rest lower-cased and split on `effectiveConfig.rust.envSeparator` (`APP__DATABASE__URL` sets `database.url`).
 
 The run mode comes from `RUN_MODE`, then `APP_ENV` (`effectiveConfig.rust.environmentVariables`), else `development`. TOML values keep their meaning (`1_000` shows as `1000`, dates in ISO form), and each value opens at its line.
