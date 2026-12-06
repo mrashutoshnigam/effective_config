@@ -23,14 +23,14 @@ describe('formatKeyPath', () => {
   });
 
   /**
-   * Validates the helm style, which matches the `--set` path syntax: dots between segments, `[n]` for
+   * Validates the dotted style, which matches the `--set` path syntax: dots between segments, `[n]` for
    * sequence indexes, and `\.` for a dot inside a key such as an annotation name.
    * Expected: `image.tag`, `tolerations[0].key` and `podAnnotations.prometheus\.io/scrape`.
    */
-  it('writes --set paths in helm style, escaping dots inside segments', () => {
-    expect(formatKeyPath('image:tag', 'helm')).toBe('image.tag');
-    expect(formatKeyPath('tolerations:0:key', 'helm')).toBe('tolerations[0].key');
-    expect(formatKeyPath('podAnnotations:prometheus.io/scrape', 'helm')).toBe('podAnnotations.prometheus\\.io/scrape');
+  it('writes --set paths in dotted style, escaping dots inside segments', () => {
+    expect(formatKeyPath('image:tag', 'dotted')).toBe('image.tag');
+    expect(formatKeyPath('tolerations:0:key', 'dotted')).toBe('tolerations[0].key');
+    expect(formatKeyPath('podAnnotations:prometheus.io/scrape', 'dotted')).toBe('podAnnotations.prometheus\\.io/scrape');
   });
 
   /**
@@ -54,11 +54,11 @@ describe('formatEnvVarName', () => {
   });
 
   /**
-   * Validates that the helm style has no environment form of its own, since Helm values are not read
+   * Validates that the dotted style has no environment form of its own, since Helm values are not read
    * from the environment. Expected: the separator conversion, `image__tag`.
    */
-  it('uses the separator conversion in helm style', () => {
-    expect(formatEnvVarName('image:tag', '__', 'helm')).toBe('image__tag');
+  it('uses the separator conversion in dotted style', () => {
+    expect(formatEnvVarName('image:tag', '__', 'dotted')).toBe('image__tag');
   });
 
   /**

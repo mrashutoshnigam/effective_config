@@ -78,7 +78,7 @@ export function keyToEnvVarName(key: string, separator = '__'): string {
 /**
  * Formats a key for display and copy.
  * @param key Configuration key, e.g. `my:list:0:name`.
- * @param style Key style; `spring` joins with `.` and writes numeric segments as `[n]`; `helm` does the
+ * @param style Key style; `spring` joins with `.` and writes numeric segments as `[n]`; `dotted` does the
  * same and escapes a `.` inside a segment as `\.`, as Helm's `--set` paths do.
  * @returns The formatted path (`my.list[0].name`), or the key unchanged without a style.
  */
@@ -91,7 +91,7 @@ export function formatKeyPath(key: string, style?: KeyStyle): string {
     if (isNumericSegment(segment)) {
       out += `[${segment}]`;
     } else {
-      const written = style === 'helm' ? segment.replace(/\./g, '\\.') : segment;
+      const written = style === 'dotted' ? segment.replace(/\./g, '\\.') : segment;
       out += out === '' ? written : `.${written}`;
     }
   }

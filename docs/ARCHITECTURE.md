@@ -9,6 +9,8 @@ How Effective Config Viewer turns a project's files into the merged view. Nothin
 - [Docker Compose](#docker-compose)
 - [Helm](#helm)
 - [Kubernetes](#kubernetes)
+- [Laravel and Rails](#laravel-and-rails)
+- [Go (Viper) and Rust (config-rs)](#go-viper-and-rust-config-rs)
 
 Each section also links to styled HTML versions of its diagrams. The links open them through [htmlpreview.github.io](https://htmlpreview.github.io/), a third-party service.
 
@@ -230,3 +232,36 @@ flowchart LR
 - **Discovery:** one project per folder whose YAML holds a static workload (no `{{`), at most 2000 files of up to 1 MiB.
 - **Profiles:** one per container, `Kind/name › container`.
 - **Order, lowest first:** each `envFrom` source, then `env` in runs of plain and `secretKeyRef` values, so Secret values stay masked.
+
+## Laravel and Rails
+
+Both are thin presets on `DotenvProviderBase` (`src/sources/dotenvProviderBase.ts`), like Node.
+
+- **Laravel** (`src/laravel/`): picks one file per build, `.env.{APP_ENV}` when it exists or `.env`, and adds the simulated shell `APP_ENV` as a process layer above the OS.
+- **Rails** (`src/rails/`): the dotenv-rails patterns, without `.env.local` in `test`; the environment comes from the OS only.
+
+## Go (Viper) and Rust (config-rs)
+
+```mermaid
+flowchart LR
+    subgraph inputs["Module files and machine"]
+        files["Config files<br/>JSON, TOML, YAML"]
+        os["OS environment"]
+        launch[".vscode/launch.json<br/>(Go)"]
+    end
+    subgraph shared["src/sources"]
+        structured["structuredFiles.ts<br/>parse with shapes and lines"]
+        replace["structuredValues.ts<br/>applyReplaceMerge"]
+    end
+    files --> structured
+    structured --> provider["ViperProvider / ConfigRsProvider"]
+    os --> provider
+    launch --> provider
+    provider --> replace
+    replace -->|layers| merge["Merge engine"]
+    merge --> panel["Panel"]
+```
+
+- **Viper** (`src/go/`): config file, overlay, `AutomaticEnv` for known keys, launch flags.
+- **config-rs** (`src/rust/`): `configFiles` in order, then `Environment::with_prefix`.
+- **Shared rule:** maps merge, lists replace (the same `applyReplaceMerge` as Helm, without null deletion).

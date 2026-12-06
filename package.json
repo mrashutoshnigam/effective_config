@@ -1,7 +1,7 @@
 {
   "name": "effective-config",
   "displayName": "Effective Config Viewer",
-  "description": "Shows the merged .NET appsettings, Python .env, Node .env, Spring Boot application.properties/yml, Docker Compose service, Helm values or Kubernetes container env configuration for a chosen environment, with the source of every value.",
+  "description": "Shows the merged .NET appsettings, Python .env, Node .env, Spring Boot application.properties/yml, Docker Compose service, Helm values, Kubernetes container env, Laravel, Rails, Go Viper or Rust config-rs configuration for a chosen environment, with the source of every value.",
   "version": "0.4.0",
   "publisher": "mrashutoshnigam",
   "icon": "media/icon.png",
@@ -37,6 +37,10 @@
     "helm values",
     "kubernetes",
     "configmap",
+    "laravel",
+    "rails",
+    "viper",
+    "config-rs",
     "spring",
     "spring boot",
     "java",
@@ -67,13 +71,13 @@
       "explorer/context": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i"
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceExtname == .csproj || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i || resourceFilename =~ /^(artisan|go\\.mod|Cargo\\.toml|Gemfile)$/"
         }
       ],
       "editor/title": [
         {
           "command": "effectiveConfig.show",
-          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i",
+          "when": "resourceFilename =~ /^appsettings.*\\.json$/i || resourceFilename =~ /^\\.env(\\..*)?$/i || resourceFilename =~ /^(docker-)?compose(\\.override)?\\.ya?ml$/i || resourceFilename =~ /^application(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^bootstrap(-[^.]+)?\\.(properties|ya?ml)$/i || resourceFilename =~ /^(pom\\.xml|build\\.gradle(\\.kts)?)$/i || resourceFilename == Chart.yaml || resourceFilename =~ /^values([-.].+)?\\.ya?ml$/i || resourceFilename =~ /^(artisan|go\\.mod|Cargo\\.toml|Gemfile)$/",
           "group": "navigation"
         }
       ],
@@ -107,6 +111,36 @@
           ],
           "description": "JSON configuration layers, lowest priority first. {env} is replaced by the selected environment."
         },
+        "effectiveConfig.go.viper.configName": {
+          "type": "string",
+          "default": "config",
+          "scope": "resource",
+          "description": "Viper config file name without extension, as viper.SetConfigName. The environment dropdown lists {configName}.{env}.{json,toml,yaml,yml} overlays next to it."
+        },
+        "effectiveConfig.go.viper.configPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".",
+            "config"
+          ],
+          "scope": "resource",
+          "description": "Folders searched for the Viper config file in order, relative to the go.mod folder, as viper.AddConfigPath."
+        },
+        "effectiveConfig.go.viper.envKeyReplacer": {
+          "type": "string",
+          "default": "_",
+          "scope": "resource",
+          "description": "Text replacing '.' in environment variable names, as viper.SetEnvKeyReplacer; empty for no replacer."
+        },
+        "effectiveConfig.go.viper.envPrefix": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Viper environment variable prefix, as viper.SetEnvPrefix; empty for none."
+        },
         "effectiveConfig.helm.set": {
           "type": "array",
           "items": {
@@ -124,6 +158,49 @@
           "default": [],
           "scope": "resource",
           "description": "Helm values files applied after the file picked in the environment dropdown, lowest priority first, like `helm install -f`; relative to the chart folder."
+        },
+        "effectiveConfig.rust.configFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "config/default",
+            "config/{env}",
+            "config/local"
+          ],
+          "scope": "resource",
+          "description": "config-rs file sources, lowest priority first, relative to the Cargo.toml folder. {env} is the run mode; a name without extension matches .toml, .json, .yaml or .yml, as File::with_name does."
+        },
+        "effectiveConfig.rust.envPrefix": {
+          "type": "string",
+          "default": "APP",
+          "scope": "resource",
+          "description": "Prefix of the config-rs Environment source, as Environment::with_prefix; empty reads no environment variables."
+        },
+        "effectiveConfig.rust.envPrefixSeparator": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Text between the prefix and the key, as Environment::prefix_separator; empty uses the separator when set, else '_'."
+        },
+        "effectiveConfig.rust.envSeparator": {
+          "type": "string",
+          "default": "__",
+          "scope": "resource",
+          "description": "Text splitting variable names into nested keys, as Environment::separator; empty keeps keys flat."
+        },
+        "effectiveConfig.rust.environmentVariables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "RUN_MODE",
+            "APP_ENV"
+          ],
+          "scope": "resource",
+          "description": "Variables, in priority order, that name the config-rs run mode substituted for {env}."
         },
         "effectiveConfig.maskPatterns": {
           "type": "array",
@@ -219,6 +296,7 @@
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",
+    "smol-toml": "1.9.1",
     "yaml": "2.9.1"
   },
   "devDependencies": {
