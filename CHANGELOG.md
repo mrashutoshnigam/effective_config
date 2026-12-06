@@ -4,6 +4,8 @@
 
 ### Added
 
+- Custom layers: the new `effectiveConfig.layers.custom` setting adds JSON, YAML, dotenv or `.properties` files to any project's merge, with provenance, for sources the extension does not simulate (for example `AddYamlFile("config/local.yaml")` in .NET). Each entry sets a `path` (with `{env}`), an optional `format` (inferred from the file name), `kind`, `sensitive` and `projects` filter, and a `priority`: `highest` (default), `lowest`, `after:<kind>` or `before:<kind>`. Invalid entries are skipped with a warning, and `package.json` declares the setting's schema.
+
 - Helm support: folders with `Chart.yaml` are shown as `[Helm]` projects. The panel shows the values the chart's templates receive: `values.yaml`, the values file picked in the environment dropdown (`-f`), `effectiveConfig.helm.valueFiles` and `effectiveConfig.helm.set` (`--set`), with the winner and override chain of every value. Templates are not rendered.
 - Helm merge semantics: maps merge, while lists and other values replace the lower value whole (unlike .NET, which merges arrays by index), and `null` deletes a key; an info marks each replacement and deletion. `--set` supports dotted paths, `{a,b}` lists, `name[n]` indexes and `\.` / `\,` escapes. Keys are shown and copied as `--set` paths.
 - New settings `effectiveConfig.helm.valueFiles` and `effectiveConfig.helm.set`. `Chart.yaml` and values files get the Explorer and editor-title triggers.

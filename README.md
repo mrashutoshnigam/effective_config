@@ -128,6 +128,25 @@ The panel shows the environment the kubelet gives one container of a static work
 - **`fieldRef` and `resourceFieldRef`** values are only known in the cluster; they show as `<fieldRef: metadata.name>`.
 - **Case:** the container gets `Foo` and `FOO` as two variables, but the panel merges keys case-insensitively, like every other ecosystem, and shows them as one. A warning names such variables.
 
+### Custom layers (any project)
+`effectiveConfig.layers.custom` adds files the extension does not read by itself, such as a YAML file a .NET app adds with `AddYamlFile`:
+
+```jsonc
+"effectiveConfig.layers.custom": [
+  { "path": "config/local.yaml" },
+  { "path": "config/shared.{env}.json", "priority": "after:json", "projects": ["src/*"] }
+]
+```
+
+- **`path`** is relative to the project folder, or absolute. `{env}` is the selected environment. A missing file is watched and an info says it was not found. A file outside the workspace folder is read, and an info names it.
+- **`format`** is `json`, `yaml`, `dotenv` or `properties`. When omitted, it comes from the file name (`.json`, `.yaml`/`.yml`, `.properties`, `.env` or `.env.*`). Dotenv names split into keys on the project's separator (`__` for .NET), without variable expansion. Properties names split on `.`, with `[n]` as an index.
+- **`priority`** places the layer: `highest` (default, above the command line), `lowest`, `after:<kind>` (after the last built-in layer of that kind) or `before:<kind>` (before the first). Kinds include `json`, `userSecrets`, `envOs`, `envProfile`, `commandLine` and `dotenv`. When no built-in layer has the kind, the layer goes on top with an info. Custom layers at the same place keep the setting's order, the later one higher.
+- **`sensitive`** masks the whole layer. When omitted, a path containing `secret` masks it, as for other file layers.
+- **`projects`** limits the entry to project folders matching these globs, relative to the workspace folder (`.` is the folder itself). Folder settings in a multi-root workspace apply to that folder's projects only.
+- **`kind`** is recorded on the layer, `custom` by default.
+
+A custom layer merges key by key, like every other layer, so in Helm, Viper and config-rs projects its lists merge item by item instead of replacing the whole list. An invalid entry is skipped with a warning naming its index.
+
 ## Settings
 
 | Setting | Default | Description |
@@ -136,6 +155,7 @@ The panel shows the environment the kubelet gives one container of a static work
 | `effectiveConfig.dotnet.jsonLayers` | `["appsettings.json", "appsettings.{env}.json", "appsettings.secrets.json"]` | JSON layers, lowest first. `{env}` = selected environment. A pattern containing `secret` is treated as sensitive. |
 | `effectiveConfig.helm.set` | `[]` | Helm `--set` values applied last, in order, e.g. `image.tag=v2,replicaCount=3`. Can be set per folder. |
 | `effectiveConfig.helm.valueFiles` | `[]` | Helm values files applied after the dropdown's file, lowest first, like `helm install -f`, relative to the chart folder. Can be set per folder. |
+| `effectiveConfig.layers.custom` | `[]` | Extra files merged into a project: `path`, optional `format`, `kind`, `sensitive`, `priority` and `projects`. See [Custom layers](#custom-layers-any-project). Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
 | `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |
@@ -155,6 +175,8 @@ The panel shows the environment the kubelet gives one container of a static work
 **Docker Compose:** `extends`, top-level `include` (an info says so), Dockerfile `ENV`, `docker compose run -e`, `secrets` / `configs`, `-p` and `env_file` `format: raw` are not simulated. Only the first file in `COMPOSE_ENV_FILES` is used, and env files resolve from the project folder rather than the working directory. `!reset` and `!override` on other fields are accepted and ignored.
 
 **Helm:** templates are not rendered, so only values are shown. `values.schema.json`, subchart and `global` values, `--set-string`, `--set-file`, `--set-json`, `--set-literal` and `--reuse-values` are not simulated. `--set` values stay text (Helm types `true` or `3`), except `null`.
+
+**Custom layers:** a built-in provider does not look at custom keys. For example, .NET shows an OS variable only when a JSON layer has its top-level key, so a variable overriding a key that only a custom layer has is not shown. Custom lists merge by index in every ecosystem.
 
 **Kubernetes:** only static manifests are read; files holding template syntax (`{{`) are skipped with an info. Kustomize overlays and patches, objects in other folders, `List` objects, service-link variables, the image's own `ENV` and anything the cluster injects are not reflected. Discovery reads at most 2000 YAML files of up to 1 MiB each.
 
