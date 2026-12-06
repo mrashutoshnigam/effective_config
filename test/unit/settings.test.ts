@@ -68,6 +68,10 @@ describe('package.json contribution defaults', () => {
     expect(keys).toEqual([
       'effectiveConfig.compose.files',
       'effectiveConfig.dotnet.jsonLayers',
+      'effectiveConfig.go.viper.configName',
+      'effectiveConfig.go.viper.configPaths',
+      'effectiveConfig.go.viper.envKeyReplacer',
+      'effectiveConfig.go.viper.envPrefix',
       'effectiveConfig.helm.set',
       'effectiveConfig.helm.valueFiles',
       'effectiveConfig.layers.custom',
@@ -78,6 +82,11 @@ describe('package.json contribution defaults', () => {
       'effectiveConfig.python.envPrefixes',
       'effectiveConfig.python.fileOverridesOs',
       'effectiveConfig.python.nestedDelimiter',
+      'effectiveConfig.rust.configFiles',
+      'effectiveConfig.rust.envPrefix',
+      'effectiveConfig.rust.envPrefixSeparator',
+      'effectiveConfig.rust.envSeparator',
+      'effectiveConfig.rust.environmentVariables',
     ].sort());
   });
 });

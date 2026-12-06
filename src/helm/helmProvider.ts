@@ -5,7 +5,7 @@ import { isSecretPattern } from '../sources/fileLayers';
 import type { FileSystem } from '../sources/fileSystem';
 import { CHART_FILE, DEFAULT_VALUES_FILE, listValuesFiles } from './projectDiscovery';
 import { parseSetValues } from './setValues';
-import { applyHelmMerge, yamlValuesSource, type ValuesLayerInfo, type ValuesSource } from './values';
+import { applyReplaceMerge, yamlValuesSource, type ValuesLayerInfo, type ValuesSource } from '../sources/structuredValues';
 
 /** Construction options of {@link HelmProvider}. */
 export interface HelmProviderOptions {
@@ -36,7 +36,7 @@ const WATCH_GLOBS: readonly string[] = [CHART_FILE, DEFAULT_VALUES_FILE, 'values
 /**
  * Simulates the values `helm install` hands a chart's templates: the chart's `values.yaml`, the values
  * file picked in the environment dropdown, `effectiveConfig.helm.valueFiles` and `effectiveConfig.helm.set`,
- * coalesced with Helm's rules (see {@link applyHelmMerge}). Templates are not rendered.
+ * coalesced with Helm's rules (see {@link applyReplaceMerge}). Templates are not rendered.
  */
 export class HelmProvider implements ConfigProvider {
   /**
@@ -56,7 +56,7 @@ export class HelmProvider implements ConfigProvider {
       mergeLabel: MERGE_LABEL,
       envVarSeparator: '__',
       watchGlobs: [...WATCH_GLOBS],
-      keyStyle: 'helm',
+      keyStyle: 'dotted',
     };
   }
 
@@ -92,7 +92,7 @@ export class HelmProvider implements ConfigProvider {
       sources.push(parsed.source);
     }
 
-    const merged = applyHelmMerge(sources);
+    const merged = applyReplaceMerge(sources, { tool: 'Helm', nullDeletes: true });
     return { layers: merged.layers, diagnostics: [...diagnostics, ...merged.diagnostics], watchPaths: [...watchPaths] };
   }
 

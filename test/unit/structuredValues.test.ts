@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mergeLayers } from '../../src/engine/merge';
-import { applyHelmMerge, yamlValuesSource, type ValuesSource } from '../../src/helm/values';
+import { applyReplaceMerge, yamlValuesSource, type ValuesSource } from '../../src/sources/structuredValues';
 import { parseSetValues } from '../../src/helm/setValues';
 
 /**
@@ -17,7 +17,7 @@ const yaml = (label: string, text: string): ValuesSource => yamlValuesSource({ i
  * @returns The merged values by key, the merged entries, and the diagnostics.
  */
 const merge = (...sources: ValuesSource[]) => {
-  const { layers, diagnostics } = applyHelmMerge(sources);
+  const { layers, diagnostics } = applyReplaceMerge(sources, { tool: 'Helm', nullDeletes: true });
   const merged = mergeLayers(layers, []);
   return { values: Object.fromEntries(merged.map((e) => [e.key, e.value])), merged, diagnostics };
 };
@@ -49,7 +49,7 @@ describe('yamlValuesSource', () => {
   });
 });
 
-describe('applyHelmMerge', () => {
+describe('applyReplaceMerge', () => {
   /**
    * Validates that maps merge key by key and scalars override with an override chain, as in every
    * ecosystem. Expected: `image.repository` from the base, `image.tag` from the override with the base
@@ -169,5 +169,22 @@ describe('applyHelmMerge', () => {
     const base = yaml('values.yaml', 'l: [1, 2]\n');
     merge(base, yaml('o.yaml', 'l: [3]\n'));
     expect(base.layer.entries).toHaveLength(2);
+  });
+
+  /**
+   * Validates the rules of tools where `null` is an ordinary value (Viper, config-rs). Expected: a null
+   * scalar overrides the lower scalar with an override chain, a null over a map replaces the map like
+   * any scalar, nothing is deleted, and the notes name the tool.
+   */
+  it('treats null as a plain value when the tool does not delete', () => {
+    const { layers, diagnostics } = applyReplaceMerge(
+      [yaml('config.yaml', 'a: 1\nb:\n  c: 2\n'), yaml('config.prod.yaml', 'a: ~\nb: null\n')],
+      { tool: 'Viper', nullDeletes: false },
+    );
+    const merged = mergeLayers(layers, []);
+    expect(merged.map((e) => [e.key, e.value, e.overridden.length])).toEqual([['a', '', 1], ['b', '', 0]]);
+    expect(diagnostics.map((d) => d.message)).toEqual([
+      'b in config.prod.yaml replaces the value from config.yaml: Viper replaces lists and non-map values whole instead of merging them by index as .NET does',
+    ]);
   });
 });

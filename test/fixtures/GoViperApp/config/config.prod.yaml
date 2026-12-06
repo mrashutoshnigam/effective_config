@@ -1,0 +1,4 @@
+server:
+  host: api.example.com
+tags:
+  - prod
