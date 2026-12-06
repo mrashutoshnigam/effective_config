@@ -176,7 +176,8 @@ describe('withCustomLayers', () => {
    */
   it('reports missing and unreadable files and watches them', async () => {
     const { build: b } = await build([{ path: 'config/missing.{env}.yaml' }, { path: 'broken.json' }]);
-    expect(b.layers.map((l) => l.id)).toEqual(BASE.layers.map((l) => l.id));
+    expect(b.layers.map((l) => l.id)).toEqual([...BASE.layers.map((l) => l.id), 'custom:1']);
+    expect(b.layers.at(-1)?.entries).toEqual([]);
     expect(b.watchPaths).toContain(path.join(DIR, 'config', 'missing.Development.yaml'));
     expect(b.diagnostics).toContainEqual({ severity: 'info', message: 'effectiveConfig.layers.custom[0]: config/missing.Development.yaml not found' });
     expect(b.diagnostics.filter((d) => d.severity === 'error' && d.location?.filePath === path.join(DIR, 'broken.json'))).toHaveLength(1);
