@@ -274,4 +274,23 @@ describe('PanelSession mask rules', () => {
     expect(find(r.state.root, 'Token')?.masked).toBe(false);
     expect(find(r.state.root, 'Bearer')?.masked).toBe(true);
   });
+
+  /**
+   * Validates that copy and export honour value-shape masking: a JWT under a harmless key is refused by copy
+   * and absent from a masked export, and copy returns an allowlisted key's value.
+   */
+  it('copy and export respect the new rules — jwt value masked, unmasked key copyable', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+    const projects = [project('a')];
+    const s = new PanelSession(projects[0], projects, {
+      createProvider: () => new FakeProvider([layer('l', [['Bearer', jwt], ['Token', 't']])]),
+      maskPatterns: () => ['Token'],
+      maskOptions: () => ({ unmask: ['Token'], shapes: ['jwt'] }),
+    });
+    await s.render();
+    expect(s.copy('Bearer', 'value')).toEqual({ kind: 'masked' });
+    expect(s.copy('Token', 'value')).toEqual({ kind: 'text', text: 't' });
+    expect(s.exportContent('env', false)).not.toContain(jwt);
+    expect(s.exportContent('env', true)).toContain(jwt);
+  });
 });

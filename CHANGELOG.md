@@ -4,6 +4,7 @@
 
 ### Added
 
+- Masking controls: `effectiveConfig.unmaskPatterns` (allowlist), `effectiveConfig.maskPatternsByEcosystem` (extra patterns per ecosystem) and `effectiveConfig.maskValueShapes` (opt-in masking of JWTs and high-entropy tokens under any key). An allowlisted key is still masked when it comes from a secret layer or is expanded from a masked key.
 - Laravel support: folders with `artisan` are `[Laravel]` projects. The environment picker simulates the shell's `APP_ENV`: Laravel loads `.env.{APP_ENV}` instead of `.env` when it exists, and OS variables win. A cached configuration (`bootstrap/cache/config.php`) gives a warning.
 - Rails support: folders with `config/application.rb` are `[Rails]` projects, in dotenv-rails order (`.env` < `.env.{env}` < `.env.local` < `.env.{env}.local`, `.env.local` skipped in `test`, OS wins), with the environment from `RAILS_ENV` / `RACK_ENV` and a note when the Gemfile lacks dotenv.
 - Go support: modules requiring Viper are `[Go]` projects: the config file `ReadInConfig` finds (JSON, TOML, YAML), an optional `{configName}.{env}` overlay, `AutomaticEnv` with prefix and key replacer, and the env and flags of Go launch configurations. New settings `effectiveConfig.go.viper.configName`, `configPaths`, `envPrefix` and `envKeyReplacer`.

@@ -175,6 +175,9 @@ The run mode comes from `RUN_MODE`, then `APP_ENV` (`effectiveConfig.rust.enviro
 | `effectiveConfig.helm.set` | `[]` | Helm `--set` values applied last, in order, e.g. `image.tag=v2,replicaCount=3`. Can be set per folder. |
 | `effectiveConfig.helm.valueFiles` | `[]` | Helm values files applied after the dropdown's file, lowest first, like `helm install -f`, relative to the chart folder. Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
+| `effectiveConfig.maskPatternsByEcosystem` | `{}` | Extra mask globs per ecosystem, added to `maskPatterns`, e.g. `{"python": ["*DSN*"]}`. Ecosystems: `dotnet`, `python`, `node`, `spring`, `compose`, `helm`, `kubernetes`, `laravel`, `rails`, `go`, `rust`. |
+| `effectiveConfig.maskValueShapes` | `[]` | Mask a value by its shape under any key: `jwt`, `highEntropy` (20+ base64/hex characters with a digit and high entropy; a heuristic that can misjudge). |
+| `effectiveConfig.unmaskPatterns` | `[]` | Case-insensitive globs of keys that `maskPatterns`, `maskPatternsByEcosystem` and `maskValueShapes` never mask. See [Masking precedence](#masking-precedence). |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
 | `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |
 | `effectiveConfig.python.fileOverridesOs` | `false` | When true, env files override OS variables. |
@@ -186,6 +189,10 @@ The run mode comes from `RUN_MODE`, then `APP_ENV` (`effectiveConfig.rust.enviro
 | `effectiveConfig.rust.envPrefixSeparator` | `""` | Text between prefix and key; empty uses the separator when set, else `_`. Can be set per folder. |
 | `effectiveConfig.rust.envSeparator` | `"__"` | Text splitting variable names into nested keys; empty keeps keys flat. Can be set per folder. |
 | `effectiveConfig.rust.environmentVariables` | `["RUN_MODE", "APP_ENV"]` | Variables, in order, that name the run mode. Can be set per folder. |
+
+### Masking precedence
+
+A value is masked when its layer is sensitive (User Secrets, a file named `*secret*`), or its key matches `maskPatterns` or the ecosystem's `maskPatternsByEcosystem`, or its value matches an enabled `maskValueShapes` shape, or it was expanded from a masked key. `unmaskPatterns` removes the pattern and value-shape reasons for the keys it matches, and nothing else: a secret layer stays masked, and a value expanded from a masked key stays masked unless that key is allowlisted too. Copy and export follow the same rules; a masked value reaches neither the webview nor a copy until revealed.
 
 ## Known limitations
 
