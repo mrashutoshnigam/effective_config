@@ -1,6 +1,7 @@
 import { DEFAULT_JSON_LAYERS } from './dotnet/environments';
 import { DEFAULT_ENV_FILES, DEFAULT_ENV_NAME_VARIABLES } from './python/environments';
 import { IGNORED_FOLDERS, PYTHON_MARKERS } from './python/projectDiscovery';
+import { DEFAULT_OS_ENV_POLICY, type OsEnvMode, type OsEnvPolicy } from './sources/osEnvPolicy';
 
 /** Reads values of the `effectiveConfig` settings section by key relative to that section. */
 export interface SettingsSource {
@@ -16,6 +17,8 @@ export interface SettingsSource {
 export interface Settings {
   /** Glob patterns (case-insensitive) of keys whose values are masked. */
   maskPatterns: string[];
+  /** Which OS environment variables the OS layer shows. */
+  osEnv: OsEnvPolicy;
   /** .NET specific settings. */
   dotnet: {
     /** JSON layer patterns, lowest priority first; `{env}` is the environment placeholder. */
@@ -42,6 +45,7 @@ export const DEFAULT_MASK_PATTERNS: readonly string[] = ['*Password*', '*Secret*
 /** The defaults of every setting. They must equal the defaults declared in `package.json` (a test enforces this). */
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   maskPatterns: [...DEFAULT_MASK_PATTERNS],
+  osEnv: { ...DEFAULT_OS_ENV_POLICY, include: [], exclude: [] },
   dotnet: { jsonLayers: [...DEFAULT_JSON_LAYERS] },
   python: {
     envFiles: [...DEFAULT_ENV_FILES],
@@ -64,6 +68,12 @@ function primitive<T extends string | boolean>(source: SettingsSource, key: stri
   return typeof value === typeof fallback ? (value as T) : fallback;
 }
 
+/** Reads the OS environment mode, falling back to the default when the value is not a known mode. */
+function osEnvMode(source: SettingsSource, fallback: OsEnvMode): OsEnvMode {
+  const value = source.get<unknown>('osEnv.mode');
+  return value === 'filtered' || value === 'all' || value === 'none' ? value : fallback;
+}
+
 /**
  * Reads all settings, applying defaults for missing or wrongly typed values.
  * @param source Where the raw values come from.
@@ -73,6 +83,11 @@ export function readSettings(source: SettingsSource): Settings {
   const d = DEFAULT_SETTINGS;
   return {
     maskPatterns: stringList(source, 'maskPatterns', d.maskPatterns),
+    osEnv: {
+      mode: osEnvMode(source, d.osEnv.mode),
+      include: stringList(source, 'osEnv.include', d.osEnv.include),
+      exclude: stringList(source, 'osEnv.exclude', d.osEnv.exclude),
+    },
     dotnet: { jsonLayers: stringList(source, 'dotnet.jsonLayers', d.dotnet.jsonLayers) },
     python: {
       envFiles: stringList(source, 'python.envFiles', d.python.envFiles),

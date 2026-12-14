@@ -202,6 +202,33 @@
           "scope": "resource",
           "description": "Variables, in priority order, that name the config-rs run mode substituted for {env}."
         },
+        "effectiveConfig.osEnv.mode": {
+          "type": "string",
+          "enum": ["filtered", "all", "none"],
+          "enumDescriptions": [
+            "Each language shows only the OS variables relevant to its configuration (plus osEnv.include).",
+            "Show every OS variable (minus osEnv.exclude).",
+            "Show no OS layer."
+          ],
+          "default": "filtered",
+          "description": "Which OS environment variables appear in the panel's OS layer. The OS environment still selects the environment and resolves placeholders in every mode."
+        },
+        "effectiveConfig.osEnv.include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Case-insensitive globs of OS variable names to show in 'filtered' mode even when the language finds them irrelevant."
+        },
+        "effectiveConfig.osEnv.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Case-insensitive globs of OS variable names never shown; wins over osEnv.include."
+        },
         "effectiveConfig.maskPatterns": {
           "type": "array",
           "items": {

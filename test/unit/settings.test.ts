@@ -17,6 +17,9 @@ describe('readSettings', () => {
   it('reads every configured value into its place', () => {
     const s = readSettings(source({
       maskPatterns: ['*pw*'],
+      'osEnv.mode': 'all',
+      'osEnv.include': ['A*'],
+      'osEnv.exclude': ['B*'],
       'dotnet.jsonLayers': ['a.json'],
       'python.envFiles': ['.env'],
       'python.fileOverridesOs': true,
@@ -26,6 +29,7 @@ describe('readSettings', () => {
     }));
     expect(s).toEqual({
       maskPatterns: ['*pw*'],
+      osEnv: { mode: 'all', include: ['A*'], exclude: ['B*'] },
       dotnet: { jsonLayers: ['a.json'] },
       python: { envFiles: ['.env'], fileOverridesOs: true, envPrefixes: ['APP_'], nestedDelimiter: '.', environmentVariables: ['MODE'] },
     });
@@ -36,7 +40,7 @@ describe('readSettings', () => {
   });
 
   it('falls back to the default when a value has the wrong type', () => {
-    const s = readSettings(source({ maskPatterns: 'oops', 'python.fileOverridesOs': 'yes', 'python.nestedDelimiter': 3, 'dotnet.jsonLayers': [1, 2] }));
+    const s = readSettings(source({ maskPatterns: 'oops', 'python.fileOverridesOs': 'yes', 'python.nestedDelimiter': 3, 'dotnet.jsonLayers': [1, 2], 'osEnv.mode': 'bogus', 'osEnv.include': [3] }));
     expect(s).toEqual(DEFAULT_SETTINGS);
   });
 
@@ -55,6 +59,9 @@ describe('package.json contribution defaults', () => {
 
   it('matches the defaults in code — one source of truth, no drift', () => {
     expect(declared('maskPatterns')).toEqual(DEFAULT_SETTINGS.maskPatterns);
+    expect(declared('osEnv.mode')).toEqual(DEFAULT_SETTINGS.osEnv.mode);
+    expect(declared('osEnv.include')).toEqual(DEFAULT_SETTINGS.osEnv.include);
+    expect(declared('osEnv.exclude')).toEqual(DEFAULT_SETTINGS.osEnv.exclude);
     expect(declared('dotnet.jsonLayers')).toEqual(DEFAULT_SETTINGS.dotnet.jsonLayers);
     expect(declared('python.envFiles')).toEqual(DEFAULT_SETTINGS.python.envFiles);
     expect(declared('python.fileOverridesOs')).toEqual(DEFAULT_SETTINGS.python.fileOverridesOs);
@@ -76,6 +83,9 @@ describe('package.json contribution defaults', () => {
       'effectiveConfig.helm.valueFiles',
       'effectiveConfig.maskPatterns',
       'effectiveConfig.node.framework',
+      'effectiveConfig.osEnv.exclude',
+      'effectiveConfig.osEnv.include',
+      'effectiveConfig.osEnv.mode',
       'effectiveConfig.python.envFiles',
       'effectiveConfig.python.environmentVariables',
       'effectiveConfig.python.envPrefixes',
