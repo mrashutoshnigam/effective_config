@@ -6,6 +6,7 @@ import { createProvider, projectTag } from '../ecosystem';
 import { ECOSYSTEMS } from '../hostEcosystems';
 import { currentSettings } from '../hostServices';
 import type { ProjectInfo } from '../provider';
+import { maskPatternsFor } from '../settings';
 import { isWebviewMessage, type HostMessage, type ViewState, type WebviewMessage } from './messages';
 import { PanelSession } from './session';
 import { watchTargetKey, watchTargetsFor, type WatchTarget } from './watchTargets';
@@ -61,7 +62,11 @@ export class ConfigPanel {
   ) {
     this.session = new PanelSession(project, projects, {
       createProvider: (p) => createProvider(ECOSYSTEMS, p),
-      maskPatterns: () => currentSettings().maskPatterns,
+      maskPatterns: (p) => maskPatternsFor(currentSettings(), p.kind),
+      maskOptions: () => {
+        const s = currentSettings();
+        return { unmask: s.unmaskPatterns, shapes: s.maskValueShapes };
+      },
       tag: (p) => projectTag(ECOSYSTEMS, p),
     });
     const distUri = vscode.Uri.joinPath(context.extensionUri, 'dist');

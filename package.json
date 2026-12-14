@@ -216,6 +216,34 @@
           ],
           "description": "Case-insensitive glob patterns of keys whose values are masked by default (* matches any characters, including ':')."
         },
+        "effectiveConfig.unmaskPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Case-insensitive globs of keys never masked by maskPatterns, maskPatternsByEcosystem or maskValueShapes. A key from a secret layer (User Secrets, a file named *secret*) or expanded from a masked key stays masked."
+        },
+        "effectiveConfig.maskPatternsByEcosystem": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "default": {},
+          "description": "Extra mask globs per ecosystem, added to maskPatterns, e.g. {\"python\": [\"*DSN*\"]}. Ecosystems: dotnet, python, node, spring, compose, helm, kubernetes, laravel, rails, go, rust."
+        },
+        "effectiveConfig.maskValueShapes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["jwt", "highEntropy"]
+          },
+          "default": [],
+          "description": "Mask a value by its shape under any key: 'jwt' (JSON Web Tokens) and 'highEntropy' (20+ characters of base64 or hex with a digit and high entropy; a heuristic that can misjudge). Off by default."
+        },
         "effectiveConfig.node.framework": {
           "type": "string",
           "enum": [
