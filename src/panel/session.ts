@@ -1,4 +1,5 @@
 import { normalizeKey } from '../engine/keys';
+import type { MaskOptions } from '../engine/mask';
 import { mergeLayers } from '../engine/merge';
 import { buildTree } from '../engine/tree';
 import type { Diagnostic, MergedEntry, SourceLocation } from '../engine/types';
@@ -12,8 +13,10 @@ import { RevealState, toViewModel } from './viewModel';
 export interface SessionDeps {
   /** Builds the provider for a project. */
   createProvider(project: ProjectInfo): ConfigProvider;
-  /** Current mask patterns. */
-  maskPatterns(): string[];
+  /** Current mask patterns for a project: the global ones plus those of its ecosystem. */
+  maskPatterns(project: ProjectInfo): string[];
+  /** Current allowlist and value shapes; none when omitted. */
+  maskOptions?(): MaskOptions;
   /** Picker tag of a project, e.g. `[.NET]`; defaults to `[kind]`. */
   tag?(project: ProjectInfo): string;
 }
@@ -101,7 +104,7 @@ export class PanelSession {
       }
       const build = await provider.buildLayers(this.current, this.selection);
       watchPaths = build.watchPaths;
-      entries = mergeLayers(build.layers, this.deps.maskPatterns());
+      entries = mergeLayers(build.layers, this.deps.maskPatterns(this.current), this.deps.maskOptions?.());
       const root = toViewModel(buildTree(entries), this.reveals.current(entries), locations, `r${token}`);
       state = {
         projects,

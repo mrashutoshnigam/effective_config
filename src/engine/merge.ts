@@ -1,5 +1,6 @@
 import { compareKeys, normalizeKey, splitKey } from './keys';
-import { isSensitiveKey } from './mask';
+import { isSensitiveKey, type MaskOptions } from './mask';
+import { matchesValueShape } from './valueShape';
 import type { Contribution, Layer, MergedEntry } from './types';
 
 /** Internal accumulator for one normalized key. */
@@ -28,7 +29,7 @@ function compareFullKeys(a: string, b: string): number {
  * References must already be in `:` key form (matched case-insensitively; unknown keys are ignored).
  * Iterates to a fixpoint; sensitivity only ever turns on, so reference cycles terminate.
  */
-function propagateSensitivity(map: Map<string, Acc>, maskPatterns: string[]): void {
+function propagateSensitivity(map: Map<string, Acc>, maskPatterns: string[], unmask: string[]): void {
   let changed = true;
   while (changed) {
     changed = false;
@@ -39,7 +40,7 @@ function propagateSensitivity(map: Map<string, Acc>, maskPatterns: string[]): vo
         }
         const tainted = c.references.some(
           (ref) =>
-            isSensitiveKey(ref, maskPatterns) ||
+            (isSensitiveKey(ref, maskPatterns) && !isSensitiveKey(ref, unmask)) ||
             (map.get(normalizeKey(ref))?.contributions.some((x) => x.sensitive) ?? false),
         );
         if (tainted) {
@@ -57,9 +58,13 @@ function propagateSensitivity(map: Map<string, Acc>, maskPatterns: string[]): vo
  * Within one layer a later entry overrides an earlier one with the same key.
  * @param layers Layers ordered lowest priority first.
  * @param maskPatterns Glob patterns whose matching keys are flagged sensitive.
+ * @param options Allowlist and value shapes. A key matching `unmask` is not sensitive because of a pattern or a
+ * value shape, but a sensitive layer and an expansion from a masked key still make it sensitive.
  * @returns Merged entries sorted by key (per-segment .NET ordering).
  */
-export function mergeLayers(layers: Layer[], maskPatterns: string[]): MergedEntry[] {
+export function mergeLayers(layers: Layer[], maskPatterns: string[], options: MaskOptions = {}): MergedEntry[] {
+  const unmask = options.unmask ?? [];
+  const shapes = options.shapes ?? [];
   const map = new Map<string, Acc>();
   layers.forEach((layer, layerIndex) => {
     for (const entry of layer.entries) {
@@ -75,12 +80,13 @@ export function mergeLayers(layers: Layer[], maskPatterns: string[]): MergedEntr
         layerIndex,
         value: entry.value,
         location: entry.location,
-        sensitive: layer.sensitive || isSensitiveKey(entry.key, maskPatterns),
+        sensitive: layer.sensitive
+          || (!isSensitiveKey(entry.key, unmask) && (isSensitiveKey(entry.key, maskPatterns) || matchesValueShape(entry.value, shapes))),
         ...(entry.references ? { references: [...entry.references] } : {}),
       });
     }
   });
-  propagateSensitivity(map, maskPatterns);
+  propagateSensitivity(map, maskPatterns, unmask);
   const result: MergedEntry[] = [];
   for (const acc of map.values()) {
     const winner = acc.contributions[acc.contributions.length - 1];

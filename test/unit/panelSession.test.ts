@@ -247,3 +247,31 @@ describe('PanelSession reveal, copy, export, locations', () => {
     expect(s.location('nope')).toBeUndefined();
   });
 });
+
+describe('PanelSession mask rules', () => {
+  /** Validates that the mask patterns are asked per project, so each ecosystem can add its own. */
+  it('passes the shown project to the mask patterns — python gets an extra pattern', async () => {
+    const projects = [project('a', 'python')];
+    const s = new PanelSession(projects[0], projects, {
+      createProvider: () => new FakeProvider([layer('l', [['Token', 't'], ['Name', 'n']])]),
+      maskPatterns: (p) => (p.kind === 'python' ? ['Token'] : []),
+    });
+    const r = await s.render();
+    expect(find(r.state.root, 'Token')?.masked).toBe(true);
+    expect(find(r.state.root, 'Name')?.masked).toBe(false);
+  });
+
+  /** Validates that unmask patterns and value shapes from the host reach the merge. */
+  it('applies maskOptions — unmask keeps Token visible, jwt shape masks the Bearer value', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+    const projects = [project('a')];
+    const s = new PanelSession(projects[0], projects, {
+      createProvider: () => new FakeProvider([layer('l', [['Token', 't'], ['Bearer', jwt]])]),
+      maskPatterns: () => ['Token'],
+      maskOptions: () => ({ unmask: ['Token'], shapes: ['jwt'] }),
+    });
+    const r = await s.render();
+    expect(find(r.state.root, 'Token')?.masked).toBe(false);
+    expect(find(r.state.root, 'Bearer')?.masked).toBe(true);
+  });
+});
