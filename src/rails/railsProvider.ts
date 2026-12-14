@@ -3,6 +3,7 @@ import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selec
 import { DOTENV_WATCH_GLOBS, listDotenvEnvironments } from '../sources/dotenvEnvironments';
 import { DotenvProviderBase } from '../sources/dotenvProviderBase';
 import type { FileSystem } from '../sources/fileSystem';
+import type { OsEnvPolicy } from '../sources/osEnvPolicy';
 
 /** Construction options of {@link RailsProvider}. */
 export interface RailsProviderOptions {
@@ -10,6 +11,8 @@ export interface RailsProviderOptions {
   fs: FileSystem;
   /** OS environment variables (undefined values already dropped). */
   osEnv: Record<string, string>;
+  /** Which OS variables the OS layer shows; defaults to each language's own relevance filter. */
+  osEnvPolicy?: OsEnvPolicy;
 }
 
 /** Merge label shown in the panel. */
@@ -68,11 +71,11 @@ export class RailsProvider implements ConfigProvider {
 
   /** @inheritdoc */
   async buildLayers(project: ProjectInfo, selection: Selection): Promise<LayerBuild> {
-    const { fs, osEnv } = this.options;
+    const { fs, osEnv, osEnvPolicy } = this.options;
     const isTest = selection.environment === TEST_ENVIRONMENT;
     const envFiles = ['.env', '.env.{env}', ...(isTest ? [] : ['.env.local']), '.env.{env}.local'];
     const reader = new RailsFileReader({
-      fs, osEnv, envFiles, fileOverridesOs: false, envPrefixes: [], nestedDelimiter: '', environmentVariables: [...ENVIRONMENT_VARIABLES],
+      fs, osEnv, osEnvPolicy, envFiles, fileOverridesOs: false, envPrefixes: [], nestedDelimiter: '', environmentVariables: [...ENVIRONMENT_VARIABLES],
     });
     const built = await reader.buildLayers(project, selection);
     const gemfilePath = path.join(project.dir, 'Gemfile');

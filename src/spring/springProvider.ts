@@ -9,6 +9,7 @@ import { configAppliesTo, configProfiles, parseJavaLaunchConfigs, type JavaLaunc
 import { resolvePlaceholders } from './placeholders';
 import { WATCH_GLOBS } from './locations';
 import { parseProfileList } from './profiles';
+import { DEFAULT_OS_ENV_POLICY, selectOsEnv, type OsEnvPolicy } from '../sources/osEnvPolicy';
 import { unsimulatedEnvKey, unsimulatedPropertyKey, type UnsimulatedKey } from './unsimulated';
 import { parsePropertyName, SpringKeyRegistry } from './springKeys';
 
@@ -18,6 +19,8 @@ export interface SpringProviderOptions {
   fs: FileSystem;
   /** OS environment variables (undefined values already dropped). */
   osEnv: Record<string, string>;
+  /** Which OS variables the OS layer shows; defaults to each language's own relevance filter. */
+  osEnvPolicy?: OsEnvPolicy;
   /** Workspace folder whose `.vscode/launch.json` is read; undefined means no launch configurations. */
   workspaceFolder: string | undefined;
 }
@@ -168,9 +171,11 @@ export class SpringProvider implements ConfigProvider {
    * @returns The layer.
    */
   private osLayer(registry: SpringKeyRegistry): Layer {
-    const relevant = Object.entries(this.options.osEnv)
-      .filter(([name]) => registry.matchEnvVar(name) !== undefined || registry.sharesTopLevel(name) || SPRING_ENV_VAR.test(name));
-    return layer('envOs', 'Environment (OS)', relevant.map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })));
+    const { osEnv, osEnvPolicy = DEFAULT_OS_ENV_POLICY } = this.options;
+    const relevant = Object.fromEntries(Object.entries(osEnv)
+      .filter(([name]) => registry.matchEnvVar(name) !== undefined || registry.sharesTopLevel(name) || SPRING_ENV_VAR.test(name)));
+    const shown = Object.entries(selectOsEnv(osEnv, relevant, osEnvPolicy));
+    return layer('envOs', 'Environment (OS)', shown.map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })));
   }
 
   /**
