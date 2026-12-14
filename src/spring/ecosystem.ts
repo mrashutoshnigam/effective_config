@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { Ecosystem } from '../ecosystem';
-import { osEnvironment } from '../hostServices';
+import { currentSettings, osEnvironment } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { findSpringProjects, ownsSpringFileName, SPRING_EXCLUDE_GLOB, SPRING_KIND, SPRING_MARKER_GLOB } from './projectDiscovery';
 import { SpringProvider } from './springProvider';
@@ -21,7 +21,7 @@ export const SPRING_ECOSYSTEM: Ecosystem = {
   /** @inheritdoc */
   createProvider(project) {
     const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(project.dir));
-    return new SpringProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), workspaceFolder: folder?.uri.fsPath });
+    return new SpringProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), osEnvPolicy: currentSettings().osEnv, workspaceFolder: folder?.uri.fsPath });
   },
   /** @inheritdoc */
   ownsFileName: ownsSpringFileName,

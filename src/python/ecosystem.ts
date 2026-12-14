@@ -28,7 +28,7 @@ export const PYTHON_ECOSYSTEM: Ecosystem = {
     const python = currentSettings().python;
     return new PythonProvider({
       fs: nodeFileSystem,
-      osEnv: osEnvironment(),
+      osEnv: osEnvironment(), osEnvPolicy: currentSettings().osEnv,
       workspaceRoot: vscode.workspace.getWorkspaceFolder(vscode.Uri.file(project.dir))?.uri.fsPath ?? project.dir,
       ...python,
     });

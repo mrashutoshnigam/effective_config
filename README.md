@@ -176,6 +176,9 @@ The run mode comes from `RUN_MODE`, then `APP_ENV` (`effectiveConfig.rust.enviro
 | `effectiveConfig.helm.valueFiles` | `[]` | Helm values files applied after the dropdown's file, lowest first, like `helm install -f`, relative to the chart folder. Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
+| `effectiveConfig.osEnv.mode` | `"filtered"` | Which OS variables the OS layer shows: `filtered` (each language's own relevance rules, plus `osEnv.include`), `all`, or `none`. The OS environment still selects the environment and resolves placeholders in every mode. |
+| `effectiveConfig.osEnv.include` | `[]` | Case-insensitive globs of variable names to show in `filtered` mode even when the language finds them irrelevant. |
+| `effectiveConfig.osEnv.exclude` | `[]` | Case-insensitive globs of variable names never shown, in any mode other than `none`; wins over `osEnv.include`. |
 | `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |
 | `effectiveConfig.python.fileOverridesOs` | `false` | When true, env files override OS variables. |
 | `effectiveConfig.python.envPrefixes` | `[]` | OS variables with these prefixes are shown even when no file defines them. |
@@ -186,6 +189,10 @@ The run mode comes from `RUN_MODE`, then `APP_ENV` (`effectiveConfig.rust.enviro
 | `effectiveConfig.rust.envPrefixSeparator` | `""` | Text between prefix and key; empty uses the separator when set, else `_`. Can be set per folder. |
 | `effectiveConfig.rust.envSeparator` | `"__"` | Text splitting variable names into nested keys; empty keeps keys flat. Can be set per folder. |
 | `effectiveConfig.rust.environmentVariables` | `["RUN_MODE", "APP_ENV"]` | Variables, in order, that name the run mode. Can be set per folder. |
+
+### OS environment filtering
+
+`filtered` keeps what each language already shows: .NET variables whose first key segment is a known top-level key (plus `ASPNETCORE_*` and `DOTNET_*`), Python, Node, Laravel and Rails variables matching a key from a file or a prefix, and Spring variables of known keys or starting `SPRING_`. `all` shows every variable. Go (Viper) and Rust (config-rs) read a variable only through the name a key or prefix implies, so for them `all` and `include` add nothing; `none` and `exclude` still hide variables. Docker Compose, Helm and Kubernetes have no OS layer and ignore these settings.
 
 ## Known limitations
 

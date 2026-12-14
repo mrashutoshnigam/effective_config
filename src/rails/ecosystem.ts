@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { Ecosystem } from '../ecosystem';
-import { osEnvironment } from '../hostServices';
+import { currentSettings, osEnvironment } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { findRailsProjects, ownsRailsFileName, RAILS_EXCLUDE_GLOB, RAILS_KIND, RAILS_MARKER_GLOB } from './projectDiscovery';
 import { RailsProvider } from './railsProvider';
@@ -19,7 +19,7 @@ export const RAILS_ECOSYSTEM: Ecosystem = {
   },
   /** @inheritdoc */
   createProvider() {
-    return new RailsProvider({ fs: nodeFileSystem, osEnv: osEnvironment() });
+    return new RailsProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), osEnvPolicy: currentSettings().osEnv });
   },
   /** @inheritdoc */
   ownsFileName: ownsRailsFileName,

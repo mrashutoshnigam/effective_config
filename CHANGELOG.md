@@ -4,6 +4,7 @@
 
 ### Added
 
+- OS environment settings: `effectiveConfig.osEnv.mode` (`filtered` default, `all`, `none`) with `osEnv.include` and `osEnv.exclude` globs control which OS variables the OS layer shows, in every language with such a layer. Defaults keep the current behavior. Environment selection and placeholder resolution still read the full OS environment.
 - Laravel support: folders with `artisan` are `[Laravel]` projects. The environment picker simulates the shell's `APP_ENV`: Laravel loads `.env.{APP_ENV}` instead of `.env` when it exists, and OS variables win. A cached configuration (`bootstrap/cache/config.php`) gives a warning.
 - Rails support: folders with `config/application.rb` are `[Rails]` projects, in dotenv-rails order (`.env` < `.env.{env}` < `.env.local` < `.env.{env}.local`, `.env.local` skipped in `test`, OS wins), with the environment from `RAILS_ENV` / `RACK_ENV` and a note when the Gemfile lacks dotenv.
 - Go support: modules requiring Viper are `[Go]` projects: the config file `ReadInConfig` finds (JSON, TOML, YAML), an optional `{configName}.{env}` overlay, `AutomaticEnv` with prefix and key replacer, and the env and flags of Go launch configurations. New settings `effectiveConfig.go.viper.configName`, `configPaths`, `envPrefix` and `envKeyReplacer`.
