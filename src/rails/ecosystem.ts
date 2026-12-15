@@ -17,7 +17,8 @@ export const RAILS_ECOSYSTEM: Ecosystem = {
   async discover() {
     const ignored = ignoredFolders(IGNORED_FOLDERS);
     const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-    const markers = await vscode.workspace.findFiles(RAILS_MARKER_GLOB, excludeGlob(ignored));
+    // Every marker lies in `config`; excluding that name here would hide all applications. The finder still checks it.
+    const markers = await vscode.workspace.findFiles(RAILS_MARKER_GLOB, excludeGlob(ignored.filter((f) => f.toLowerCase() !== 'config')));
     return findRailsProjects(markers.map((u) => u.fsPath), ignored, roots);
   },
   /** @inheritdoc */

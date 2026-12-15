@@ -1,19 +1,31 @@
 import { globToRegExp } from './engine/mask';
 import type { ProjectDescription, ProjectInfo } from './provider';
 
+/** Characters that make a folder name a glob pattern or break the brace group around it. */
+const GLOB_SYNTAX = /[{}[\],]/;
+
 /** Normalizes a path to forward slashes without a trailing separator. */
 function norm(p: string): string {
   return p.replace(/\\/g, '/').replace(/\/+$/, '');
 }
 
 /**
+ * Cleans a folder or glob typed in a setting, so `./x`, `/x`, `x/` and `x\` all mean `x`.
+ * @param value The text as typed.
+ * @returns The text with `/` separators and without surrounding ones; empty for a blank.
+ */
+function cleanSetting(value: string): string {
+  return norm(value.trim()).replace(/^(?:\.?\/)+/, '');
+}
+
+/**
  * Resolves the folders to skip during discovery.
  * @param configured Value of `effectiveConfig.discovery.ignoredFolders`; empty means unset.
  * @param defaults The ecosystem's own default list.
- * @returns The configured folders (trimmed, blanks dropped) when any remain, else the defaults.
+ * @returns The configured folders (cleaned, blanks dropped) when any remain, else the defaults.
  */
 export function resolveIgnored(configured: readonly string[], defaults: readonly string[]): readonly string[] {
-  const cleaned = configured.map((f) => f.trim()).filter((f) => f.length > 0);
+  const cleaned = configured.map(cleanSetting).filter((f) => f.length > 0);
   return cleaned.length > 0 ? cleaned : defaults;
 }
 
@@ -58,11 +70,13 @@ export function isIgnoredBelowRoot(dir: string, roots: readonly string[], ignore
 
 /**
  * Builds the `findFiles` exclude glob for a list of ignored folders.
- * @param folders Folder names to skip at any depth.
- * @returns A brace glob, or undefined for an empty list (an empty `{}` glob is invalid).
+ * @param folders Folder names to skip at any depth. Names holding glob syntax are left out, as they would break
+ * the glob or hide other folders; the finders check every name again with {@link isIgnoredBelowRoot}.
+ * @returns A brace glob, or undefined when no name is left (an empty `{}` glob is invalid).
  */
 export function excludeGlob(folders: readonly string[]): string | undefined {
-  return folders.length > 0 ? `**/{${folders.join(',')}}/**` : undefined;
+  const names = folders.filter((f) => !GLOB_SYNTAX.test(f));
+  return names.length > 0 ? `**/{${names.join(',')}}/**` : undefined;
 }
 
 /**
@@ -70,19 +84,19 @@ export function excludeGlob(folders: readonly string[]): string | undefined {
  * @param dir Absolute project directory.
  * @param roots Absolute workspace folder paths.
  * @param include Globs (case-insensitive, `*` matches any characters including `/`) over the
- * workspace-relative directory; the workspace root itself is `.`. A glob naming a folder also covers
- * the projects below it. Empty means no restriction.
+ * workspace-relative directory. A literal `.` is the workspace root and admits every project; any other glob
+ * naming a folder also covers the projects below it. A glob starting with two stars and a slash covers the top level too. Blank globs
+ * are dropped, and no globs means no restriction.
  * @returns True when the project is allowed.
  */
 export function isIncluded(dir: string, roots: readonly string[], include: readonly string[]): boolean {
-  if (include.length === 0) {
+  const globs = include.map(cleanSetting).filter((g) => g.length > 0);
+  if (globs.length === 0 || globs.includes('.')) {
     return true;
   }
-  const rel = relativeToRoot(dir, roots);
-  const segments = rel === '.' ? ['.'] : rel.split('/');
-  // The workspace root is an ancestor of every project, so `.` admits nested projects too.
-  const prefixes = ['.', ...(rel === '.' ? [] : segments.map((_, i) => segments.slice(0, i + 1).join('/')))];
-  const matchers = include.map((g) => globToRegExp(norm(g.trim()) || '.'));
+  const segments = relativeToRoot(dir, roots).split('/');
+  const prefixes = segments.map((_, i) => segments.slice(0, i + 1).join('/'));
+  const matchers = globs.flatMap((g) => (g.startsWith('**/') ? [g, g.slice(3)] : [g])).map(globToRegExp);
   return prefixes.some((prefix) => matchers.some((m) => m.test(prefix)));
 }
 
@@ -93,7 +107,7 @@ export function isIncluded(dir: string, roots: readonly string[], include: reado
  * @param globalDefault `effectiveConfig.defaultEnvironment`; empty means unset.
  * @param perProject `effectiveConfig.defaultEnvironmentByProject`, keyed by project name.
  * @returns The same description when nothing applies (no entry, or the project does not offer that
- * environment); otherwise a copy whose default selection uses the configured environment and keeps
+ * environment in any case); otherwise a copy whose default selection uses the configured environment and keeps
  * the provider's default profile.
  */
 export function applyDefaultEnvironment(
@@ -104,8 +118,11 @@ export function applyDefaultEnvironment(
 ): ProjectDescription {
   const own = Object.hasOwn(perProject, project.name) ? perProject[project.name] : undefined;
   const wanted = own || globalDefault;
-  if (!wanted || !description.environments.includes(wanted)) {
+  const { environments } = description;
+  // Ecosystems spell the same environment differently (`Production`, `production`), so case is ignored.
+  const environment = environments.includes(wanted) ? wanted : environments.find((e) => e.toLowerCase() === wanted.toLowerCase());
+  if (!wanted || environment === undefined) {
     return description;
   }
-  return { ...description, defaultSelection: { ...description.defaultSelection, environment: wanted } };
+  return { ...description, defaultSelection: { ...description.defaultSelection, environment } };
 }

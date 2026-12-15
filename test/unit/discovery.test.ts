@@ -36,6 +36,12 @@ describe('resolveIgnored', () => {
     expect(resolveIgnored(['  ', ''], ['x'])).toEqual(['x']);
     expect(resolveIgnored([' dist ', ''], ['x'])).toEqual(['dist']);
   });
+
+  /** Validates that common path spellings name the folder; otherwise they match nothing yet switch the defaults off. */
+  it('strips separators around a name', () => {
+    expect(resolveIgnored(['legacy/', 'legacy\\', './legacy', '/legacy', 'app\\legacy'], ['x'])).toEqual(['legacy', 'legacy', 'legacy', 'legacy', 'app/legacy']);
+    expect(resolveIgnored(['/'], ['x'])).toEqual(['x']);
+  });
 });
 
 describe('excludeGlob', () => {
@@ -47,6 +53,16 @@ describe('excludeGlob', () => {
   /** Validates that an empty list excludes nothing rather than emitting an invalid `{}` glob. */
   it('is undefined for an empty list', () => {
     expect(excludeGlob([])).toBeUndefined();
+  });
+
+  /**
+   * Validates that a name holding glob syntax stays out: an unbalanced brace makes `findFiles` fail, which hides every
+   * project, and `[slug]` or `a,b` would hide other folders. Expected: only plain names; the finders check the rest.
+   */
+  it('leaves out names with glob syntax', () => {
+    expect(excludeGlob(['x{', 'y}', '[slug]', 'a,b', 'dist'])).toBe('**/{dist}/**');
+    expect(excludeGlob(['[slug]'])).toBeUndefined();
+    expect(isIgnoredBelowRoot('/ws/[slug]/api', ['/ws'], ['[slug]'])).toBe(true);
   });
 });
 
@@ -74,6 +90,28 @@ describe('isIncluded', () => {
   });
 
   const roots = ['/ws'];
+
+  /** Validates that only a literal `.` admits everything: a glob that happens to match `.` selects folders by name. */
+  it('does not treat a glob matching a dot as the workspace root', () => {
+    expect(isIncluded('/ws/api', roots, ['.*'])).toBe(false);
+    expect(isIncluded('/ws/.hidden', roots, ['.*'])).toBe(true);
+    expect(isIncluded('/ws/My.Api', roots, ['*.*'])).toBe(true);
+    expect(isIncluded('/ws/api', roots, ['*.*'])).toBe(false);
+  });
+
+  /** Validates that a blank row, as the Settings UI leaves, neither admits everything nor restricts by itself. */
+  it('drops blank globs', () => {
+    expect(isIncluded('/ws/tools', roots, ['services', ' '])).toBe(false);
+    expect(isIncluded('/ws/tools', roots, [''])).toBe(true);
+  });
+
+  /** Validates the common spellings of a folder: `./x`, `/x`, `x/`, and the any-depth form, which covers the top level too. */
+  it('accepts relative, rooted and any-depth spellings', () => {
+    for (const glob of ['./services', '/services', 'services/', '.\\services', '**/services']) {
+      expect(isIncluded('/ws/services/api', roots, [glob])).toBe(true);
+      expect(isIncluded('/ws/tools', roots, [glob])).toBe(false);
+    }
+  });
 
   /** Validates that no globs means no restriction (the default). */
   it('includes everything when no glob is configured', () => {
@@ -138,6 +176,15 @@ describe('applyDefaultEnvironment', () => {
   it('ignores an environment the project does not offer', () => {
     const d = description(['Development']);
     expect(applyDefaultEnvironment(d, api, 'Production', {})).toBe(d);
+  });
+
+  /**
+   * Validates that case does not matter: .NET offers `Production`, Node and Python `production`, and one global value
+   * must serve both. Expected: the spelling the project offers is selected, an exact match first.
+   */
+  it('matches the environment case-insensitively and keeps the offered spelling', () => {
+    expect(applyDefaultEnvironment(description(['Development', 'Production']), api, 'production', {}).defaultSelection.environment).toBe('Production');
+    expect(applyDefaultEnvironment(description(['development', 'PROD', 'prod']), api, 'prod', {}).defaultSelection.environment).toBe('prod');
   });
 
   /** Validates that a per-project entry for another project does not leak, and the global default still applies. */
