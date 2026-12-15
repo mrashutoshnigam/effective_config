@@ -194,8 +194,8 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 | `effectiveConfig.helm.valueFiles` | `[]` | Helm values files applied after the dropdown's file, lowest first, like `helm install -f`, relative to the chart folder. Can be set per folder. |
 | `effectiveConfig.layers.custom` | `[]` | Extra files merged into a project: `path`, optional `format`, `kind`, `sensitive`, `priority` and `projects`. See [Custom layers](#custom-layers-any-project). Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
-| `effectiveConfig.maskPatternsByEcosystem` | `{}` | Extra mask globs per ecosystem, added to `maskPatterns`, e.g. `{"python": ["*DSN*"]}`. Ecosystems: `dotnet`, `python`, `node`, `spring`, `compose`, `helm`, `kubernetes`, `laravel`, `rails`, `go`, `rust`. |
-| `effectiveConfig.maskValueShapes` | `[]` | Mask a value by its shape under any key, also when the token is inside a longer value (e.g. `Bearer ${TOKEN}`): `jwt`, `highEntropy` (20+ base64/hex characters with a digit and high entropy; a heuristic that can misjudge). |
+| `effectiveConfig.maskPatternsByEcosystem` | `{}` | Extra mask globs per ecosystem, added to `maskPatterns`, e.g. `{"python": ["*DSN*"]}`. Names are case-sensitive. Ecosystems: `dotnet`, `python`, `node`, `spring`, `compose`, `helm`, `kubernetes`, `laravel`, `rails`, `go`, `rust`. |
+| `effectiveConfig.maskValueShapes` | `[]` | Mask a value by its shape under any key, also when the token is inside a longer value (e.g. `Bearer ${TOKEN}`): `jwt`, `highEntropy` (20+ base64/hex characters with a digit and high entropy; a heuristic that can misjudge, for example GUIDs and long paths). |
 | `effectiveConfig.unmaskPatterns` | `[]` | Case-insensitive globs of keys that `maskPatterns`, `maskPatternsByEcosystem` and `maskValueShapes` never mask. See [Masking precedence](#masking-precedence). |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
 | `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |
@@ -211,7 +211,9 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 
 ### Masking precedence
 
-A value is masked when its layer is sensitive (User Secrets, a file named `*secret*`), or its key matches `maskPatterns` or the ecosystem's `maskPatternsByEcosystem`, or its value matches an enabled `maskValueShapes` shape, or it was expanded from a masked key. `unmaskPatterns` removes the pattern and value-shape reasons for the keys it matches, and nothing else: a secret layer stays masked, and a value expanded from a masked key stays masked unless that key is allowlisted too. Copy and export follow the same rules; a masked value reaches neither the webview nor a copy until revealed.
+A value is masked when its layer is sensitive (User Secrets, a file named `*secret*`, a custom layer with `sensitive: true`), or its key matches `maskPatterns` or the ecosystem's `maskPatternsByEcosystem`, or its value matches an enabled `maskValueShapes` shape, or it was expanded from a masked key. `unmaskPatterns` removes the pattern and value-shape reasons for the keys it matches, and nothing else: a secret layer stays masked, and a value expanded from a masked key stays masked unless that key is allowlisted too. Copy and export follow the same rules; a masked value reaches neither the webview nor a copy until revealed.
+
+Key globs use `:` between segments in every ecosystem, also where the panel shows dots: `spring:datasource:*`, not `spring.datasource.*`.
 
 ## Known limitations
 

@@ -74,14 +74,14 @@ function primitive<T extends string | boolean>(source: SettingsSource, key: stri
   return typeof value === typeof fallback ? (value as T) : fallback;
 }
 
-/** Reads a map of string lists by name, dropping entries whose value is not a list of strings. */
+/** Reads a map of string lists by name, dropping values that are not lists and list items that are not strings. */
 function listMap(source: SettingsSource, key: string): Record<string, string[]> {
   const value = source.get<unknown>(key);
   const result: Record<string, string[]> = {};
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     for (const [name, list] of Object.entries(value)) {
-      if (Array.isArray(list) && list.every((v) => typeof v === 'string')) {
-        result[name] = [...(list as string[])];
+      if (Array.isArray(list)) {
+        result[name] = list.filter((v): v is string => typeof v === 'string');
       }
     }
   }

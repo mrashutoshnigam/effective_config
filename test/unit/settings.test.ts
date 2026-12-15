@@ -18,7 +18,7 @@ describe('readSettings', () => {
     const s = readSettings(source({
       maskPatterns: ['*pw*'],
       unmaskPatterns: ['Api:Key'],
-      maskPatternsByEcosystem: { python: ['*DSN*'], bad: 'x' },
+      maskPatternsByEcosystem: { python: ['*DSN*', 5], bad: 'x' },
       maskValueShapes: ['jwt', 'nonsense', 'highEntropy'],
       'dotnet.jsonLayers': ['a.json'],
       'python.envFiles': ['.env'],
