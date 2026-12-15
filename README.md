@@ -22,7 +22,7 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 - **Merged view, one panel.** The final config for a chosen environment, as a tree or a flat `Section:Key = value` list. Search by key or value.
 - **Provenance for every value.** See which layer won and the full override chain. Click a source to jump to the exact line that set it.
 - **.NET, Python, Node, Docker Compose, Spring Boot, Helm and Kubernetes, side by side.** .NET projects (`.csproj` + `appsettings.json`), Python projects (`.env` + a project marker), Node projects (`package.json` + `.env`), Compose projects (`compose.yaml` or `docker-compose.yml`), Spring projects (`pom.xml` or `build.gradle` + `application.*`), Helm charts (`Chart.yaml`), folders of static Kubernetes manifests, Laravel (`artisan`), Rails (`config/application.rb`), Go modules using Viper and Rust crates using config-rs share one switcher, tagged `[.NET]` / `[Python]` / `[Node]` / `[Compose]` / `[Spring]` / `[Helm]` / `[K8s]` / `[Laravel]` / `[Rails]` / `[Go]` / `[Rust]`.
-- **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation. Spring Boot: the 2.4+ config data order, then OS environment and the launch configuration. Helm: `values.yaml` → `-f` files → `--set`, with Helm's list-replace rule. Kubernetes: `envFrom` → `env`, as the kubelet builds a container's environment. Laravel: `.env` or `.env.{APP_ENV}` instead. Rails: the dotenv-rails order. Viper: config file → overlay → env → flags. config-rs: config files → `APP__` variables.
+- **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (host variables → JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation. Spring Boot: the 2.4+ config data order, then OS environment and the launch configuration. Helm: `values.yaml` → `-f` files → `--set`, with Helm's list-replace rule. Kubernetes: `envFrom` → `env`, as the kubelet builds a container's environment. Laravel: `.env` or `.env.{APP_ENV}` instead. Rails: the dotenv-rails order. Viper: config file → overlay → env → flags. config-rs: config files → `APP__` variables.
 - **Launch profiles.** Reads `launchSettings.json` (.NET) and `.vscode/launch.json` (Python and Java); the profile preselects the environment.
 - **Secrets stay hidden.** Values from secret layers or matching a mask pattern are masked and never sent to the webview until you reveal them one at a time. Values expanded from a secret stay masked too.
 - **Copy & export.** Copy a value, key path, or env-var name. Export the merged result as nested JSON or flat `KEY=value`.
@@ -41,12 +41,17 @@ Pick the project, launch profile and environment at the top of the panel. For a 
 ## How the merge works
 
 ### .NET (lowest priority first)
-1. `appsettings.json`
-2. `appsettings.{Env}.json`
-3. `appsettings.secrets.json` *(when present)*
-4. User Secrets *(Development only, via `UserSecretsId`)*
-5. Environment variables *(OS, filtered, then the launch profile's)*
-6. Command-line args *(profile `commandLineArgs`)*
+1. Host variables *(`ASPNETCORE_*`, then `DOTNET_*`, without the prefix)*
+2. `appsettings.json`
+3. `appsettings.{Env}.json`
+4. `appsettings.secrets.json` *(when present)*
+5. User Secrets *(Development only, via `UserSecretsId`)*
+6. Environment variables *(OS, filtered, then the launch profile's)*
+7. Command-line args *(profile `commandLineArgs`)*
+
+- **Host variables:** `ASPNETCORE_URLS` sets `URLS` below `appsettings.json`, and still shows under its full name with the other environment variables. Values come from the OS variables shown and the launch profile. Turn this layer off with `effectiveConfig.dotnet.hostEnvVars`.
+- **`UserSecretsId`** is read from the `.csproj`, else from the nearest `Directory.Build.props` in the project folder or above it, which may be outside the workspace. `$(MSBuildProjectName)` is expanded; an id using any other property gives an info. Turn user secrets off with `effectiveConfig.dotnet.userSecrets`.
+- **Switch mappings:** list the ones your app passes to `AddCommandLine(args, switchMappings)` in `effectiveConfig.dotnet.switchMappings`, e.g. `{"-f": "Feature:Enabled"}`. `-f 1`, `-f=1`, `--feat 1` and `/feat=1` are mapped, ignoring case.
 
 ### Python (lowest priority first; OS wins by default)
 1. `.env`
@@ -173,7 +178,7 @@ The run mode comes from `RUN_MODE`, then `APP_ENV` (`effectiveConfig.rust.enviro
 
 - **`path`** is relative to the project folder, or absolute. `{env}` is the selected environment. A missing file is watched and an info says it was not found. A file outside the workspace folder is read, and an info names it.
 - **`format`** is `json`, `yaml`, `dotenv` or `properties`. When omitted, it comes from the file name (`.json`, `.yaml`/`.yml`, `.properties`, `.env` or `.env.*`). Dotenv names split into keys on the project's separator (`__` for .NET), without variable expansion. Properties names split on `.`, with `[n]` as an index.
-- **`priority`** places the layer: `highest` (default, above the command line), `lowest`, `after:<kind>` (after the last built-in layer of that kind) or `before:<kind>` (before the first). Kinds include `json`, `userSecrets`, `envOs`, `envProfile`, `commandLine` and `dotenv`. When no built-in layer has the kind, the layer goes on top with an info. Custom layers at the same place keep the setting's order, the later one higher.
+- **`priority`** places the layer: `highest` (default, above the command line), `lowest`, `after:<kind>` (after the last built-in layer of that kind) or `before:<kind>` (before the first). Kinds include `json`, `userSecrets`, `envHost`, `envOs`, `envProfile`, `commandLine` and `dotenv`. When no built-in layer has the kind, the layer goes on top with an info. Custom layers at the same place keep the setting's order, the later one higher.
 - **`sensitive`** masks the whole layer. When omitted, a path containing `secret` masks it, as for other file layers.
 - **`projects`** limits the entry to project folders matching these globs, relative to the workspace folder (`.` is the folder itself). Folder settings in a multi-root workspace apply to that folder's projects only.
 - **`kind`** is recorded on the layer, `custom` by default.
@@ -185,7 +190,10 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 | Setting | Default | Description |
 | --- | --- | --- |
 | `effectiveConfig.compose.files` | `[]` | Compose files to load, lowest first, like `docker compose -f`, relative to the project folder. A listed file that does not exist is an error. Empty uses `COMPOSE_FILE` or the default compose file and its override. Can be set per folder. |
+| `effectiveConfig.dotnet.hostEnvVars` | `true` | Also show `ASPNETCORE_*` and `DOTNET_*` variables without their prefix, in the lowest layer, as the .NET host loads them. Can be set per folder. |
 | `effectiveConfig.dotnet.jsonLayers` | `["appsettings.json", "appsettings.{env}.json", "appsettings.secrets.json"]` | JSON layers, lowest first. `{env}` = selected environment. A pattern containing `secret` is treated as sensitive. |
+| `effectiveConfig.dotnet.switchMappings` | `{}` | Configuration key by command-line switch, as passed to `AddCommandLine(args, switchMappings)`. An invalid entry is skipped with a warning. Can be set per folder. |
+| `effectiveConfig.dotnet.userSecrets` | `true` | Load user secrets in Development. Turn off for apps that do not load them. Can be set per folder. |
 | `effectiveConfig.go.viper.configName` | `"config"` | Viper config file name without extension, as `viper.SetConfigName`. Can be set per folder. |
 | `effectiveConfig.go.viper.configPaths` | `[".", "config"]` | Folders searched for the Viper config file, in order, relative to the `go.mod` folder. Can be set per folder. |
 | `effectiveConfig.go.viper.envKeyReplacer` | `"_"` | Text replacing `.` in variable names, as `viper.SetEnvKeyReplacer`; empty for none. Can be set per folder. |
@@ -228,7 +236,7 @@ Key globs use `:` between segments in every ecosystem, also where the panel show
 
 ## Known limitations
 
-**.NET:** custom providers, Azure Key Vault / App Configuration, `Program.cs` reordering, `Directory.Build.props` `UserSecretsId`, legacy `SQLCONNSTR_` prefixes and switch mappings are not reflected.
+**.NET:** custom providers, Azure Key Vault / App Configuration, `Program.cs` reordering and legacy `SQLCONNSTR_` prefixes are not reflected. A `UserSecretsId` set under an MSBuild `Condition`, through an explicit `<Import>` or in `Directory.Build.targets` is not evaluated. Arguments written `/key=value` or `key=value` are reported as unsupported.
 
 **Python:** `.flaskenv`, Django settings modules, `os.environ` reads in code, conda `environment.yml`, direnv, Poetry/pipenv auto-loading and pydantic `secrets_dir` are not reflected. Some rare quote escapes are not decoded.
 

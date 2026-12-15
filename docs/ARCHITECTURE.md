@@ -46,6 +46,7 @@ Styled versions: [data flow](https://htmlpreview.github.io/?https://github.com/m
 flowchart LR
     subgraph inputs["Project files and machine"]
         csproj["*.csproj"]
+        props["Directory.Build.props"]
         json["appsettings*.json"]
         secrets["secrets.json"]
         launch["Properties/launchSettings.json"]
@@ -56,11 +57,12 @@ flowchart LR
         jsonFiles["fileLayers.ts + jsonLayer.ts<br/>JSON file layers"]
         secretsLayer["jsonLayer.ts<br/>User Secrets layer"]
         profile["launchSettings.ts + commandLine.ts<br/>profile variables and arguments"]
-        env["envVars.ts<br/>filter OS variables"]
+        env["envVars.ts<br/>filter OS variables, strip host prefixes"]
     end
     csproj --> discovery["Discovery<br/>ecosystem.ts"]
     discovery -->|project| provider
     csproj --> secretsId
+    props -. when the project has no id .-> secretsId
     secretsId --> secretsLayer
     json --> jsonFiles
     secrets -. Development only .-> secretsLayer
@@ -72,7 +74,7 @@ flowchart LR
 
 - **Discovery:** a `.csproj` whose folder holds `appsettings.json`.
 - **Environment:** the launch profile preselects it; `environments.ts` lists the choices from file names.
-- **Order, lowest first:** `appsettings.json`, `appsettings.{Env}.json`, `appsettings.secrets.json`, User Secrets, OS variables, profile variables, command-line arguments.
+- **Order, lowest first:** host variables (`ASPNETCORE_*`, `DOTNET_*` without the prefix), `appsettings.json`, `appsettings.{Env}.json`, `appsettings.secrets.json`, User Secrets, OS variables, profile variables, command-line arguments.
 
 ## Python
 

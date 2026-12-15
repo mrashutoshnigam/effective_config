@@ -4,6 +4,9 @@
 
 ### Added
 
+- .NET host variables: `ASPNETCORE_*` and `DOTNET_*` variables also show without their prefix, in a new lowest layer, as `WebApplication.CreateBuilder` loads them (`ASPNETCORE_URLS` sets `URLS`). Most .NET panels and exports gain keys such as `ENVIRONMENT`; set `effectiveConfig.dotnet.hostEnvVars` to `false` for the previous view.
+- .NET user secrets: `UserSecretsId` is also read from the nearest `Directory.Build.props`, with `$(MSBuildProjectName)` expanded. `effectiveConfig.dotnet.userSecrets` turns user secrets off for apps that do not load them.
+- .NET switch mappings: `effectiveConfig.dotnet.switchMappings` maps switches such as `-f` in a launch profile's `commandLineArgs` to configuration keys.
 - OS environment settings: `effectiveConfig.osEnv.mode` (`filtered` default, `all`, `none`) with `osEnv.include` and `osEnv.exclude` globs control which OS variables the OS layer shows, in every language with such a layer. Defaults keep the current behavior. Environment selection and placeholder resolution still read the full OS environment.
 - Discovery controls: `effectiveConfig.discovery.ignoredFolders` (replaces each ecosystem's built-in ignore list when set; empty keeps the defaults), `effectiveConfig.discovery.include` (workspace-relative globs that restrict which projects are listed) and `effectiveConfig.defaultEnvironment` / `effectiveConfig.defaultEnvironmentByProject` (preselected environment, global or per project name, when the project offers it). The default lists are unchanged, but folder names now match case-insensitively and only below the workspace folder.
 - Masking controls: `effectiveConfig.unmaskPatterns` (allowlist), `effectiveConfig.maskPatternsByEcosystem` (extra patterns per ecosystem) and `effectiveConfig.maskValueShapes` (opt-in masking of JWTs and high-entropy tokens under any key). An allowlisted key is still masked when it comes from a secret layer or is expanded from a masked key.
