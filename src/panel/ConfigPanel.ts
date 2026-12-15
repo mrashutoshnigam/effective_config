@@ -7,6 +7,7 @@ import { createProvider, projectTag } from '../ecosystem';
 import { ECOSYSTEMS } from '../hostEcosystems';
 import { currentSettings, settingsSource } from '../hostServices';
 import type { ProjectInfo } from '../provider';
+import { maskPatternsFor } from '../settings';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { isWebviewMessage, type HostMessage, type ViewState, type WebviewMessage } from './messages';
 import { PanelSession } from './session';
@@ -62,14 +63,22 @@ export class ConfigPanel {
     projects: ProjectInfo[],
   ) {
     this.session = new PanelSession(project, projects, {
+      maskPatterns: (p) => maskPatternsFor(currentSettings(), p.kind),
+      maskOptions: () => {
+        const s = currentSettings();
+        return { unmask: s.unmaskPatterns, shapes: s.maskValueShapes };
+      },
       createProvider: (p) =>
         withCustomLayers(createProvider(ECOSYSTEMS, p), {
           fs: nodeFileSystem,
           setting: (project) => settingsSource(vscode.Uri.file(project.dir)).get<unknown>('layers.custom'),
           workspaceFolder: (project) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(project.dir))?.uri.fsPath,
         }),
-      maskPatterns: () => currentSettings().maskPatterns,
       tag: (p) => projectTag(ECOSYSTEMS, p),
+      defaultEnvironments: () => {
+        const s = currentSettings();
+        return { global: s.defaultEnvironment, perProject: s.defaultEnvironmentByProject };
+      },
     });
     const distUri = vscode.Uri.joinPath(context.extensionUri, 'dist');
     this.panel = vscode.window.createWebviewPanel(

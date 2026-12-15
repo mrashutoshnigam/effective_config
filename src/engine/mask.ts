@@ -1,3 +1,5 @@
+import type { MaskShape } from './valueShape';
+
 /**
  * Converts a glob pattern into an anchored, case-insensitive regular expression.
  * Regex metacharacters are escaped; `*` matches any characters (including `:`).
@@ -10,6 +12,14 @@ export function globToRegExp(glob: string): RegExp {
     .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
     .join('.*');
   return new RegExp(`^${body}$`, 'i');
+}
+
+/** Opt-in refinements of masking beyond the key patterns. */
+export interface MaskOptions {
+  /** Globs of keys never masked by a pattern or a value shape; secret layers and references to masked keys stay masked. */
+  unmask?: string[];
+  /** Value shapes that mask a value under any key. */
+  shapes?: MaskShape[];
 }
 
 /**

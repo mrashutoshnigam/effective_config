@@ -1,5 +1,6 @@
 import type { ProjectInfo } from '../provider';
 import type { FileSystem } from '../sources/fileSystem';
+import { hasIgnoredSegment } from '../discovery';
 
 /** Kind of a Node project. */
 export const NODE_KIND = 'node';
@@ -21,13 +22,14 @@ function norm(p: string): string {
  * deepest workspace root containing it (all segments when no root does).
  * @param dir Directory to check.
  * @param roots Normalized workspace roots.
+ * @param ignored Ignored folder names.
  * @returns True when a segment below the root is an ignored folder.
  */
-function isIgnored(dir: string, roots: string[]): boolean {
+function isIgnored(dir: string, roots: string[], ignored: readonly string[]): boolean {
   const nd = norm(dir);
   const root = roots.filter((r) => nd === r || nd.startsWith(r + '/')).sort((a, b) => b.length - a.length)[0];
   const below = root === undefined ? nd : nd.slice(root.length);
-  return below.split('/').some((segment) => IGNORED_FOLDERS.includes(segment));
+  return hasIgnoredSegment(below, ignored);
 }
 
 /** Splits a path at its last separator (either kind). */
@@ -50,14 +52,20 @@ function hasEnvFile(names: string[]): boolean {
  * @param markerPaths Absolute paths of `package.json` files found in the workspace.
  * @param workspaceRoots Absolute workspace folder paths.
  * @param fs File system used to list directories.
+ * @param ignored Folder names to skip; defaults to {@link IGNORED_FOLDERS}.
  * @returns Projects of {@link NODE_KIND}, identified by their `package.json`, sorted by name.
  */
-export async function findNodeProjects(markerPaths: string[], workspaceRoots: string[], fs: FileSystem): Promise<ProjectInfo[]> {
+export async function findNodeProjects(
+  markerPaths: string[],
+  workspaceRoots: string[],
+  fs: FileSystem,
+  ignored: readonly string[] = IGNORED_FOLDERS,
+): Promise<ProjectInfo[]> {
   const roots = workspaceRoots.map(norm);
   const projects: ProjectInfo[] = [];
   for (const markerPath of markerPaths) {
     const { dir, base } = splitPath(markerPath);
-    if (base.toLowerCase() !== NODE_MARKER || isIgnored(dir, roots) || !hasEnvFile(await fs.listDir(dir))) {
+    if (base.toLowerCase() !== NODE_MARKER || isIgnored(dir, roots, ignored) || !hasEnvFile(await fs.listDir(dir))) {
       continue;
     }
     projects.push({ id: markerPath, name: splitPath(dir).base, dir, projectFile: markerPath, kind: NODE_KIND });

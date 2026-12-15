@@ -440,3 +440,37 @@ describe('ComposeProvider.buildLayers', () => {
     expect(b.watchPaths).toContain(path.join(DIR, 'sub', 'later.yaml'));
   });
 });
+
+describe('ComposeProvider — variables expanded inside the project env file', () => {
+  /** `.env` whose `CONN` and `APP_KEY` are built from a secret; `CHAIN` reads it through `CONN`. */
+  const ENV = { '/p/.env': 'MASTER_SECRET=s3cr3t\nCONN=pg://u:${MASTER_SECRET}@h\nCHAIN=${CONN}/db\nAPP_KEY=pk-${MASTER_SECRET}\nPLAIN=1\n' };
+
+  /**
+   * Builds service `api` with the given YAML body and merges it.
+   * @param body Lines under the service.
+   * @param osEnv OS environment.
+   * @returns Whether each key is sensitive, with `APP_KEY` allowlisted.
+   */
+  const sensitive = async (body: string[], osEnv: Record<string, string> = {}): Promise<Record<string, boolean>> => {
+    const provider = make({ ...ENV, '/p/compose.override.yaml': '', '/p/compose.yaml': ['services:', '  api:', '    image: x', ...body, ''].join('\n'), '/p/app.env': 'FROM_FILE=${CONN}\nCHAIN\n' }, { osEnv });
+    const { layers } = await provider.buildLayers(PROJECT, { profile: 'api', environment: '.env' });
+    return Object.fromEntries(mergeLayers(layers, ['*Secret*', '*Key*'], { unmask: ['APP_KEY'] }).map((e) => [e.key, e.sensitive]));
+  };
+
+  /**
+   * The env file's variables are not shown, so the merge cannot follow them; each entry must name the variables
+   * behind the ones it reads. Expected: every value containing the secret is masked, also when allowlisted, read
+   * through a chain, value-less or from an env_file; a plain variable and a literal of the same name are not.
+   */
+  it('masks a value that reaches a secret through another env file variable', async () => {
+    expect(await sensitive(['    environment:', '      DSN: ${CONN}', '      DEEP: ${CHAIN}', '      APP_KEY: ${APP_KEY}', '      CONN:', '      OTHER: ${PLAIN}']))
+      .toEqual({ APP_KEY: true, CONN: true, DEEP: true, DSN: true, OTHER: false });
+    expect(await sensitive(['    env_file: app.env'])).toEqual({ CHAIN: true, FROM_FILE: true });
+    expect(await sensitive(['    environment:', '      CONN: literal'])).toEqual({ CONN: false });
+  });
+
+  /** An OS variable replaces the env file's value, so the secret is not read. Expected: not masked. */
+  it('does not mask a variable the OS environment overrides', async () => {
+    expect(await sensitive(['    environment:', '      DSN: ${CONN}'], { CONN: 'os' })).toEqual({ DSN: false });
+  });
+});

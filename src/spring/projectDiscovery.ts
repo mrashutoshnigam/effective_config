@@ -1,6 +1,7 @@
 import type { ProjectInfo } from '../provider';
 import type { FileSystem } from '../sources/fileSystem';
 import { CONFIG_DIRS, CONFIG_FILE } from './locations';
+import { hasIgnoredSegment } from '../discovery';
 
 /** Kind of a Spring Boot project. */
 export const SPRING_KIND = 'spring';
@@ -8,11 +9,8 @@ export const SPRING_KIND = 'spring';
 /** Workspace glob matching every Maven/Gradle build file. */
 export const SPRING_MARKER_GLOB = '**/{pom.xml,build.gradle,build.gradle.kts}';
 
-/** Workspace glob excluding build output and dependency folders. */
-export const SPRING_EXCLUDE_GLOB = '**/{node_modules,target,build,.gradle,bin,out}/**';
-
 /** Folder names under which build files are not projects (compared case-insensitively). */
-const IGNORED_FOLDERS: string[] = ['node_modules', 'target', 'build', '.gradle', 'bin', 'out'];
+export const IGNORED_FOLDERS: readonly string[] = ['node_modules', 'target', 'build', '.gradle', 'bin', 'out'];
 
 /** Build file names in preference order when several share a directory. */
 const BUILD_FILES: string[] = ['pom.xml', 'build.gradle.kts', 'build.gradle'];
@@ -42,13 +40,14 @@ function norm(p: string): string {
  * deepest workspace root containing it (all segments when no root does).
  * @param dir Directory to check.
  * @param roots Normalized workspace roots.
+ * @param ignored Ignored folder names.
  * @returns True when a segment below the root is an ignored folder.
  */
-function isIgnored(dir: string, roots: string[]): boolean {
+function isIgnored(dir: string, roots: string[], ignored: readonly string[]): boolean {
   const nd = norm(dir);
   const root = roots.filter((r) => nd === r || nd.startsWith(r + '/')).sort((a, b) => b.length - a.length)[0];
   const below = root === undefined ? nd : nd.slice(root.length);
-  return below.split('/').some((segment) => IGNORED_FOLDERS.includes(segment));
+  return hasIgnoredSegment(below, ignored);
 }
 
 /** Poms larger than this are not read for an artifactId. */
@@ -138,16 +137,22 @@ async function hasSpringConfig(dir: string, fs: FileSystem): Promise<boolean> {
  * @param markerPaths Absolute paths of build files found in the workspace.
  * @param workspaceRoots Absolute workspace folder paths; ignored folders are only checked below them.
  * @param fs File system used to list directories and read poms.
+ * @param ignored Folder names to skip; defaults to {@link IGNORED_FOLDERS}.
  * @returns Projects of {@link SPRING_KIND}, one per directory, identified by the preferred build file
  * (`pom.xml` over `build.gradle.kts` over `build.gradle`) and named by artifactId or directory, sorted by name.
  */
-export async function findSpringProjects(markerPaths: string[], workspaceRoots: string[], fs: FileSystem): Promise<ProjectInfo[]> {
+export async function findSpringProjects(
+  markerPaths: string[],
+  workspaceRoots: string[],
+  fs: FileSystem,
+  ignored: readonly string[] = IGNORED_FOLDERS,
+): Promise<ProjectInfo[]> {
   const roots = workspaceRoots.map(norm);
   const byDir = new Map<string, string>();
   for (const marker of markerPaths) {
     const { dir, base } = splitPath(marker);
     const rank = BUILD_FILES.indexOf(base.toLowerCase());
-    if (rank < 0 || isIgnored(dir, roots)) {
+    if (rank < 0 || isIgnored(dir, roots, ignored)) {
       continue;
     }
     const current = byDir.get(dir);

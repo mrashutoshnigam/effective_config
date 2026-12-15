@@ -1,14 +1,16 @@
 import * as vscode from 'vscode';
+import { ignoredFolders } from '../hostServices';
+import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { KubernetesProvider } from './kubernetesProvider';
 import {
   findKubernetesProjects,
   KUBERNETES_CANDIDATE_GLOB,
-  KUBERNETES_EXCLUDE_GLOB,
   KUBERNETES_KIND,
   MAX_CANDIDATE_FILES,
   MAX_MANIFEST_CHARS,
+  IGNORED_FOLDERS,
 } from './projectDiscovery';
 
 /**
@@ -31,8 +33,10 @@ export const KUBERNETES_ECOSYSTEM: Ecosystem = {
   tag: '[K8s]',
   /** @inheritdoc */
   async discover() {
-    const candidates = await vscode.workspace.findFiles(KUBERNETES_CANDIDATE_GLOB, KUBERNETES_EXCLUDE_GLOB, MAX_CANDIDATE_FILES);
-    return findKubernetesProjects(await smallFiles(candidates), nodeFileSystem);
+    const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+    const candidates = await vscode.workspace.findFiles(KUBERNETES_CANDIDATE_GLOB, excludeGlob(ignored), MAX_CANDIDATE_FILES);
+    return findKubernetesProjects(await smallFiles(candidates), nodeFileSystem, ignored, roots);
   },
   /** @inheritdoc */
   createProvider() {

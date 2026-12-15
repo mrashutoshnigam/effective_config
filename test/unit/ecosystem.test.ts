@@ -21,6 +21,19 @@ describe('discoverProjects', () => {
     expect(all.map((p) => `${p.name}:${p.kind}`)).toEqual(['app:a', 'app:b', 'zed:b']);
   });
 
+  /**
+   * Validates the include filter: only projects it accepts are returned, and the next ecosystem is handed
+   * only accepted projects. Expected: `skip` is dropped from the result and from `found`.
+   */
+  it('drops projects the include filter rejects', async () => {
+    let seen: ProjectInfo[] = [];
+    const first = eco('a', [project('a', 'keep'), project('a', 'skip')]);
+    const second = eco('b', [], { discover: async (found) => ((seen = found), []) });
+    const all = await discoverProjects([first, second], () => undefined, (p) => p.name !== 'skip');
+    expect(all.map((p) => p.name)).toEqual(['keep']);
+    expect(seen.map((p) => p.name)).toEqual(['keep']);
+  });
+
   it('hands each ecosystem the projects found by the ecosystems before it', async () => {
     let seen: ProjectInfo[] = [];
     const first = eco('a', [project('a', 'one')]);

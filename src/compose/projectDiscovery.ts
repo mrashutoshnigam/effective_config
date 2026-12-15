@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import type { ProjectInfo } from '../provider';
 import { OVERRIDE_COMPOSE_FILES, PRIMARY_COMPOSE_FILES } from './composeFiles';
+import { isIgnoredBelowRoot } from '../discovery';
 
 /** Kind of a Compose project. */
 export const COMPOSE_KIND = 'compose';
@@ -10,9 +11,6 @@ export const IGNORED_FOLDERS: string[] = ['node_modules', '.git'];
 
 /** Workspace glob matching every primary compose file, built from {@link PRIMARY_COMPOSE_FILES}. */
 export const COMPOSE_MARKER_GLOB = `**/{${PRIMARY_COMPOSE_FILES.join(',')}}`;
-
-/** Workspace glob excluding {@link IGNORED_FOLDERS}. */
-export const COMPOSE_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
 
 /**
  * Ranks a file name among the primary compose files.
@@ -26,24 +24,28 @@ function primaryRank(fileName: string): number {
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.
- * @returns True when one of its segments is in {@link IGNORED_FOLDERS}.
+ * @param ignored Ignored folder names.
+ * @param roots Workspace folders; only segments below them count (the whole path when empty).
+ * @returns True when one of its segments is in the ignored list.
  */
-function isIgnored(dir: string): boolean {
-  return dir.split(/[\\/]/).some((segment) => IGNORED_FOLDERS.includes(segment.toLowerCase()));
+function isIgnored(dir: string, ignored: readonly string[], roots: readonly string[]): boolean {
+  return isIgnoredBelowRoot(dir, roots, ignored);
 }
 
 /**
  * Finds Compose projects: one per directory holding a primary compose file, outside {@link IGNORED_FOLDERS}.
  * @param markerPaths Absolute paths of the primary compose files found in the workspace.
+ * @param ignored Folder names to skip; defaults to the ecosystem's own list.
+ * @param roots Absolute workspace folders; ignored names are matched only below them.
  * @returns Projects of {@link COMPOSE_KIND}, identified by the directory's first primary file in
  * Compose's lookup order and named after the directory, sorted by name.
  */
-export function findComposeProjects(markerPaths: string[]): ProjectInfo[] {
+export function findComposeProjects(markerPaths: string[], ignored: readonly string[] = IGNORED_FOLDERS, roots: readonly string[] = []): ProjectInfo[] {
   const byDir = new Map<string, string>();
   for (const marker of markerPaths) {
     const dir = path.dirname(marker);
     const rank = primaryRank(path.basename(marker));
-    if (rank < 0 || isIgnored(dir)) {
+    if (rank < 0 || isIgnored(dir, ignored, roots)) {
       continue;
     }
     const current = byDir.get(dir);

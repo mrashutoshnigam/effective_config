@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import type { ProjectInfo } from '../provider';
 import type { FileSystem } from '../sources/fileSystem';
 import { WORKLOAD_POD_SPECS } from './manifests';
+import { isIgnoredBelowRoot } from '../discovery';
 
 /** Kind of a Kubernetes manifest project. */
 export const KUBERNETES_KIND = 'kubernetes';
@@ -11,9 +12,6 @@ export const IGNORED_FOLDERS: readonly string[] = ['node_modules', '.git'];
 
 /** Workspace glob matching every YAML file, the candidates for manifests. */
 export const KUBERNETES_CANDIDATE_GLOB = '**/*.{yaml,yml}';
-
-/** Workspace glob excluding {@link IGNORED_FOLDERS}. */
-export const KUBERNETES_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
 
 /** Most YAML files discovery reads, so a huge workspace cannot stall project discovery. */
 export const MAX_CANDIDATE_FILES = 2000;
@@ -47,21 +45,25 @@ export function isTemplated(text: string): boolean {
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.
- * @returns True when one of its segments is in {@link IGNORED_FOLDERS}.
+ * @param ignored Ignored folder names.
+ * @param roots Workspace folders; only segments below them count (the whole path when empty).
+ * @returns True when one of its segments is in the ignored list.
  */
-function isIgnored(dir: string): boolean {
-  return dir.split(/[\\/]/).some((segment) => IGNORED_FOLDERS.includes(segment.toLowerCase()));
+function isIgnored(dir: string, ignored: readonly string[], roots: readonly string[]): boolean {
+  return isIgnoredBelowRoot(dir, roots, ignored);
 }
 
 /**
  * Finds Kubernetes projects: one per folder holding a static workload manifest.
  * @param candidatePaths Absolute paths of YAML files found in the workspace.
  * @param fs File system to read them with.
+ * @param ignored Folder names to skip; defaults to the ecosystem's own list.
+ * @param roots Absolute workspace folders; ignored names are matched only below them.
  * @returns Projects of {@link KUBERNETES_KIND}, identified by the folder's first workload manifest by
  * name and named after the folder, sorted by name. Files above {@link MAX_MANIFEST_CHARS} are skipped.
  */
-export async function findKubernetesProjects(candidatePaths: string[], fs: FileSystem): Promise<ProjectInfo[]> {
-  const candidates = candidatePaths.filter((p) => !isIgnored(path.dirname(p)));
+export async function findKubernetesProjects(candidatePaths: string[], fs: FileSystem, ignored: readonly string[] = IGNORED_FOLDERS, roots: readonly string[] = []): Promise<ProjectInfo[]> {
+  const candidates = candidatePaths.filter((p) => !isIgnored(path.dirname(p), ignored, roots));
   const texts = await Promise.all(candidates.map((p) => fs.readFile(p)));
   const byDir = new Map<string, string>();
   candidates.forEach((file, i) => {

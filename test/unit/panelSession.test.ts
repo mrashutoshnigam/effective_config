@@ -247,3 +247,117 @@ describe('PanelSession reveal, copy, export, locations', () => {
     expect(s.location('nope')).toBeUndefined();
   });
 });
+
+describe('PanelSession mask rules', () => {
+  /** Validates that the mask patterns are asked per project, so each ecosystem can add its own. */
+  it('passes the shown project to the mask patterns — python gets an extra pattern', async () => {
+    const projects = [project('a', 'python')];
+    const s = new PanelSession(projects[0], projects, {
+      createProvider: () => new FakeProvider([layer('l', [['Token', 't'], ['Name', 'n']])]),
+      maskPatterns: (p) => (p.kind === 'python' ? ['Token'] : []),
+    });
+    const r = await s.render();
+    expect(find(r.state.root, 'Token')?.masked).toBe(true);
+    expect(find(r.state.root, 'Name')?.masked).toBe(false);
+  });
+
+  /** Validates that unmask patterns and value shapes from the host reach the merge. */
+  it('applies maskOptions — unmask keeps Token visible, jwt shape masks the Bearer value', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+    const projects = [project('a')];
+    const s = new PanelSession(projects[0], projects, {
+      createProvider: () => new FakeProvider([layer('l', [['Token', 't'], ['Bearer', jwt]])]),
+      maskPatterns: () => ['Token'],
+      maskOptions: () => ({ unmask: ['Token'], shapes: ['jwt'] }),
+    });
+    const r = await s.render();
+    expect(find(r.state.root, 'Token')?.masked).toBe(false);
+    expect(find(r.state.root, 'Bearer')?.masked).toBe(true);
+  });
+
+  /**
+   * Validates that copy and export honour value-shape masking: a JWT under a harmless key is refused by copy
+   * and absent from a masked export, and copy returns an allowlisted key's value.
+   */
+  it('copy and export respect the new rules — jwt value masked, unmasked key copyable', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+    const projects = [project('a')];
+    const s = new PanelSession(projects[0], projects, {
+      createProvider: () => new FakeProvider([layer('l', [['Bearer', jwt], ['Token', 't']])]),
+      maskPatterns: () => ['Token'],
+      maskOptions: () => ({ unmask: ['Token'], shapes: ['jwt'] }),
+    });
+    await s.render();
+    expect(s.copy('Bearer', 'value')).toEqual({ kind: 'masked' });
+    expect(s.copy('Token', 'value')).toEqual({ kind: 'text', text: 't' });
+    expect(s.exportContent('env', false)).not.toContain(jwt);
+    expect(s.exportContent('env', true)).toContain(jwt);
+  });
+});
+
+describe('PanelSession default environment', () => {
+  /**
+   * Validates the configured default environment: the first render preselects it (keeping the provider's
+   * default profile) when the project offers it. Expected: build called with `web` + `Development`.
+   */
+  it('preselects the configured environment on first render', async () => {
+    const provider = new FakeProvider([layer('l', [['A', '1']])]);
+    const s = new PanelSession(project('a'), [project('a')], {
+      createProvider: () => provider,
+      maskPatterns: () => [],
+      defaultEnvironments: () => ({ global: 'Development', perProject: {} }),
+    });
+    const { state } = await s.render();
+    expect(provider.built[0]).toEqual({ profile: 'web', environment: 'Development' });
+    expect(state.environment).toBe('Development');
+  });
+
+  /** Validates that switching to another project applies that project's own entry. */
+  it('applies the per-project entry when switching projects', async () => {
+    const provider = new FakeProvider([layer('l', [['A', '1']])]);
+    const projects = [project('a'), project('b')];
+    const s = new PanelSession(projects[0], projects, {
+      createProvider: () => provider,
+      maskPatterns: () => [],
+      defaultEnvironments: () => ({ global: '', perProject: { b: 'Development' } }),
+    });
+    await s.render();
+    expect(provider.built[0].environment).toBe('Production');
+    await s.select({ type: 'select', projectId: 'b' } as never, () => false);
+    await s.render();
+    expect(provider.built[1].environment).toBe('Development');
+  });
+
+  /** Validates that an environment the project does not offer leaves the provider's default in place. */
+  it('keeps the provider default when the configured environment does not exist', async () => {
+    const provider = new FakeProvider([layer('l', [['A', '1']])]);
+    const s = new PanelSession(project('a'), [project('a')], {
+      createProvider: () => provider,
+      maskPatterns: () => [],
+      defaultEnvironments: () => ({ global: 'Nope', perProject: {} }),
+    });
+    await s.render();
+    expect(provider.built[0].environment).toBe('Production');
+  });
+});
+
+describe('PanelSession — project switch during a render', () => {
+  /**
+   * Mask patterns depend on the project, so a render must use one project throughout. Expected: a switch to a Node
+   * project while the Python layers load does not drop the Python patterns from the Python result.
+   */
+  it('masks with the patterns of the project being rendered', async () => {
+    const projects = [project('py', 'python'), project('js', 'node')];
+    let s: PanelSession;
+    const provider = new FakeProvider([layer('l', [['Dsn', 'secret']])]);
+    const build = provider.buildLayers.bind(provider);
+    provider.buildLayers = async (p, selection) => {
+      await s.select({ type: 'select', projectId: 'js' }, () => false);
+      return build(p, selection);
+    };
+    s = new PanelSession(projects[0], projects, { createProvider: () => provider, maskPatterns: (p) => (p.kind === 'python' ? ['Dsn'] : []) });
+    const r = await s.render();
+    expect(r.state.projectId).toBe('py');
+    expect(find(r.state.root, 'Dsn')?.masked).toBe(true);
+  });
+});

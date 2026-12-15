@@ -99,6 +99,35 @@
           "scope": "resource",
           "description": "Compose files to load, lowest priority first, like docker compose -f; relative to the project folder. Empty uses COMPOSE_FILE or the default compose.yaml and override file."
         },
+        "effectiveConfig.discovery.ignoredFolders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Folder names skipped, at any depth, when looking for projects. Empty (default) keeps each ecosystem's own list (node_modules, plus .git except for .NET, Node and Spring, vendor for Go, Laravel and Rails, target for Rust, bin and obj for .NET, venv folders for Python, build output for Spring). A non-empty list replaces those lists for every ecosystem. Names match case-insensitively."
+        },
+        "effectiveConfig.discovery.include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Only list projects whose workspace-relative folder matches one of these case-insensitive globs (* matches any characters, including '/'; '.' is the workspace root), e.g. [\"services/*\"]. A glob naming a folder also covers the projects below it. Empty (default) lists every project. Kubernetes discovery reads at most 2000 YAML files before this filter applies; use discovery.ignoredFolders to skip folders full of YAML."
+        },
+        "effectiveConfig.defaultEnvironment": {
+          "type": "string",
+          "default": "",
+          "description": "Environment preselected when a project offers it (in any case), e.g. Production. Empty (default) keeps each ecosystem's own default. Ignored for a project that has no such environment."
+        },
+        "effectiveConfig.defaultEnvironmentByProject": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Preselected environment per project name, e.g. {\"my-api\": \"Staging\"}. Overrides effectiveConfig.defaultEnvironment for every project with that name."
+        },
         "effectiveConfig.dotnet.jsonLayers": {
           "type": "array",
           "items": {
@@ -296,6 +325,42 @@
             "ConnectionStrings:*"
           ],
           "description": "Case-insensitive glob patterns of keys whose values are masked by default (* matches any characters, including ':')."
+        },
+        "effectiveConfig.unmaskPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Case-insensitive globs of keys (':' between segments) never masked by maskPatterns, maskPatternsByEcosystem or maskValueShapes. A key from a secret layer (User Secrets, a file named *secret*, a custom layer marked sensitive) or expanded from a masked key stays masked."
+        },
+        "effectiveConfig.maskPatternsByEcosystem": {
+          "type": "object",
+          "properties": {
+            "dotnet": { "type": "array", "items": { "type": "string" } },
+            "python": { "type": "array", "items": { "type": "string" } },
+            "node": { "type": "array", "items": { "type": "string" } },
+            "spring": { "type": "array", "items": { "type": "string" } },
+            "compose": { "type": "array", "items": { "type": "string" } },
+            "helm": { "type": "array", "items": { "type": "string" } },
+            "kubernetes": { "type": "array", "items": { "type": "string" } },
+            "laravel": { "type": "array", "items": { "type": "string" } },
+            "rails": { "type": "array", "items": { "type": "string" } },
+            "go": { "type": "array", "items": { "type": "string" } },
+            "rust": { "type": "array", "items": { "type": "string" } }
+          },
+          "additionalProperties": false,
+          "default": {},
+          "description": "Extra mask globs per ecosystem, added to maskPatterns, e.g. {\"python\": [\"*DSN*\"]}. Write ':' between key segments in every ecosystem, e.g. spring:datasource:*. Ecosystems: dotnet, python, node, spring, compose, helm, kubernetes, laravel, rails, go, rust."
+        },
+        "effectiveConfig.maskValueShapes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["jwt", "highEntropy"]
+          },
+          "default": [],
+          "description": "Mask a value by its shape under any key, also when the token is inside a longer value: 'jwt' (JSON Web Tokens) and 'highEntropy' (20+ characters of base64 or hex with a digit and high entropy; a heuristic that can misjudge, for example GUIDs and long paths). Off by default."
         },
         "effectiveConfig.node.framework": {
           "type": "string",

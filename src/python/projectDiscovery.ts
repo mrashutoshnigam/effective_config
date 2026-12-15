@@ -1,5 +1,6 @@
 import type { FileSystem } from '../sources/fileSystem';
 import type { ProjectInfo } from '../provider';
+import { hasIgnoredSegment } from '../discovery';
 
 /** Kind of a Python project. */
 export const PYTHON_KIND = 'python';
@@ -47,6 +48,7 @@ function hasEnvFile(names: string[]): boolean {
  * @param markerPaths Absolute paths of marker files found in the workspace.
  * @param workspaceRoots Absolute workspace folder paths.
  * @param fs File system used to list directories.
+ * @param ignored Folder names to skip; defaults to {@link IGNORED_FOLDERS}.
  * @returns Projects of {@link PYTHON_KIND} sorted by name, then directory. A project's `id` and
  * `projectFile` are its first marker in {@link PYTHON_MARKERS} order (the `.env` path for fallback projects).
  */
@@ -54,8 +56,8 @@ export async function findPythonProjects(
   markerPaths: string[],
   workspaceRoots: string[],
   fs: FileSystem,
+  ignored: readonly string[] = IGNORED_FOLDERS,
 ): Promise<ProjectInfo[]> {
-  const ignored = new Set(IGNORED_FOLDERS.map((f) => f.toLowerCase()));
   const byDir = new Map<string, { dir: string; markers: Map<string, string> }>();
   for (const markerPath of markerPaths) {
     const { dir, base } = splitPath(markerPath);
@@ -63,7 +65,7 @@ export async function findPythonProjects(
     const roots = workspaceRoots.map(norm).filter((r) => nd === r || nd.startsWith(r + '/'));
     const root = roots.sort((a, b) => b.length - a.length)[0];
     const below = root === undefined ? nd : nd.slice(root.length);
-    if (below.split('/').some((seg) => ignored.has(seg))) {
+    if (hasIgnoredSegment(below, ignored)) {
       continue;
     }
     const markerIndex = PYTHON_MARKERS.findIndex((m) => m.toLowerCase() === base.toLowerCase());

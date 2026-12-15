@@ -194,6 +194,13 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 | `effectiveConfig.helm.valueFiles` | `[]` | Helm values files applied after the dropdown's file, lowest first, like `helm install -f`, relative to the chart folder. Can be set per folder. |
 | `effectiveConfig.layers.custom` | `[]` | Extra files merged into a project: `path`, optional `format`, `kind`, `sensitive`, `priority` and `projects`. See [Custom layers](#custom-layers-any-project). Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
+| `effectiveConfig.maskPatternsByEcosystem` | `{}` | Extra mask globs per ecosystem, added to `maskPatterns`, e.g. `{"python": ["*DSN*"]}`. Names are case-sensitive. Ecosystems: `dotnet`, `python`, `node`, `spring`, `compose`, `helm`, `kubernetes`, `laravel`, `rails`, `go`, `rust`. |
+| `effectiveConfig.maskValueShapes` | `[]` | Mask a value by its shape under any key, also when the token is inside a longer value (e.g. `Bearer ${TOKEN}`): `jwt`, `highEntropy` (20+ base64/hex characters with a digit and high entropy; a heuristic that can misjudge, for example GUIDs and long paths). |
+| `effectiveConfig.unmaskPatterns` | `[]` | Case-insensitive globs of keys that `maskPatterns`, `maskPatternsByEcosystem` and `maskValueShapes` never mask. See [Masking precedence](#masking-precedence). |
+| `effectiveConfig.discovery.ignoredFolders` | `[]` | Folder names skipped, at any depth, when looking for projects. Empty keeps each ecosystem's own list (`node_modules`, plus `.git` except for .NET, Node and Spring Boot, `vendor` for Go, Laravel and Rails, `target` for Rust, `bin`/`obj` for .NET, virtual-env folders for Python, build output for Spring Boot). A non-empty list replaces those lists for every ecosystem, so list everything you want skipped. Names match case-insensitively. |
+| `effectiveConfig.discovery.include` | `[]` | Only list projects whose workspace-relative folder matches one of these case-insensitive globs (`*` matches any characters, including `/`; `.` is the workspace root), e.g. `["services/*"]`. A glob naming a folder also covers the projects below it. Empty lists every project. Kubernetes discovery reads at most 2000 YAML files before this filter applies, so skip folders full of YAML with `discovery.ignoredFolders`. |
+| `effectiveConfig.defaultEnvironment` | `""` | Environment preselected for every project that offers it, in any case, e.g. `Production`. Empty keeps each ecosystem's own default; a project without that environment keeps its own default too. |
+| `effectiveConfig.defaultEnvironmentByProject` | `{}` | Preselected environment per project name, e.g. `{"my-api": "Staging"}`. Beats `defaultEnvironment` for every project with that name. |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
 | `effectiveConfig.osEnv.mode` | `"filtered"` | Which OS variables the OS layer shows: `filtered` (each language's own relevance rules, plus `osEnv.include`), `all`, or `none`. The OS environment still selects the environment and resolves placeholders in every mode. `all` can show secrets whose names no mask pattern matches (for example `DATABASE_URL`): add them to `maskPatterns` or `osEnv.exclude`. Without an OS layer, a custom layer placed `before:envOs` or `after:envOs` goes highest. |
 | `effectiveConfig.osEnv.include` | `[]` | Case-insensitive globs of variable names to show in `filtered` mode even when the language finds them irrelevant. |
@@ -212,6 +219,12 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 ### OS environment filtering
 
 `filtered` keeps what each language already shows: .NET variables whose first key segment is a known top-level key (plus `ASPNETCORE_*` and `DOTNET_*`), Python, Node, Laravel and Rails variables matching a key from a file or a prefix, and Spring variables of known keys or starting `SPRING_`. `all` shows every variable. Go (Viper) and Rust (config-rs) read a variable only through the name a key or prefix implies, so for them `all` and `include` add nothing; `none` and `exclude` still hide variables. Docker Compose, Helm and Kubernetes have no OS layer and ignore these settings.
+
+### Masking precedence
+
+A value is masked when its layer is sensitive (User Secrets, a file named `*secret*`, a custom layer with `sensitive: true`), or its key matches `maskPatterns` or the ecosystem's `maskPatternsByEcosystem`, or its value matches an enabled `maskValueShapes` shape, or it was expanded from a masked key. `unmaskPatterns` removes the pattern and value-shape reasons for the keys it matches, and nothing else: a secret layer stays masked, and a value expanded from a masked key stays masked unless that key is allowlisted too. Copy and export follow the same rules; a masked value reaches neither the webview nor a copy until revealed.
+
+Key globs use `:` between segments in every ecosystem, also where the panel shows dots: `spring:datasource:*`, not `spring.datasource.*`.
 
 ## Known limitations
 

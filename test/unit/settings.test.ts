@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { DEFAULT_SETTINGS, pythonExcludeGlob, pythonMarkerGlob, readSettings, type SettingsSource } from '../../src/settings';
-import { IGNORED_FOLDERS, PYTHON_MARKERS } from '../../src/python/projectDiscovery';
+import { DEFAULT_SETTINGS, maskPatternsFor, pythonMarkerGlob, readSettings, type SettingsSource } from '../../src/settings';
+import { PYTHON_MARKERS } from '../../src/python/projectDiscovery';
 
 /** Builds a settings source over a plain key → value map (keys relative to the `effectiveConfig` section). */
 function source(values: Record<string, unknown>): SettingsSource {
@@ -20,6 +20,9 @@ describe('readSettings', () => {
       'osEnv.mode': 'all',
       'osEnv.include': ['A*'],
       'osEnv.exclude': ['B*'],
+      unmaskPatterns: ['Api:Key'],
+      maskPatternsByEcosystem: { python: ['*DSN*', 5], bad: 'x' },
+      maskValueShapes: ['jwt', 'nonsense', 'highEntropy'],
       'dotnet.jsonLayers': ['a.json'],
       'python.envFiles': ['.env'],
       'python.fileOverridesOs': true,
@@ -30,9 +33,28 @@ describe('readSettings', () => {
     expect(s).toEqual({
       maskPatterns: ['*pw*'],
       osEnv: { mode: 'all', include: ['A*'], exclude: ['B*'] },
+      unmaskPatterns: ['Api:Key'],
+      maskPatternsByEcosystem: { python: ['*DSN*'] },
+      maskValueShapes: ['jwt', 'highEntropy'],
+      discovery: { ignoredFolders: [], include: [] },
+      defaultEnvironment: '',
+      defaultEnvironmentByProject: {},
       dotnet: { jsonLayers: ['a.json'] },
       python: { envFiles: ['.env'], fileOverridesOs: true, envPrefixes: ['APP_'], nestedDelimiter: '.', environmentVariables: ['MODE'] },
     });
+  });
+
+  /** Validates the discovery and default-environment settings are read into their place and bad values are dropped. */
+  it('reads the discovery and default environment settings', () => {
+    const s = readSettings(source({
+      'discovery.ignoredFolders': ['dist', 'out'],
+      'discovery.include': ['services/*'],
+      defaultEnvironment: 'Staging',
+      defaultEnvironmentByProject: { api: 'Production', bad: 3 },
+    }));
+    expect(s.discovery).toEqual({ ignoredFolders: ['dist', 'out'], include: ['services/*'] });
+    expect(s.defaultEnvironment).toBe('Staging');
+    expect(s.defaultEnvironmentByProject).toEqual({ api: 'Production' });
   });
 
   it('keeps an explicitly empty list — an empty list is a valid choice, not a missing value', () => {
@@ -62,6 +84,13 @@ describe('package.json contribution defaults', () => {
     expect(declared('osEnv.mode')).toEqual(DEFAULT_SETTINGS.osEnv.mode);
     expect(declared('osEnv.include')).toEqual(DEFAULT_SETTINGS.osEnv.include);
     expect(declared('osEnv.exclude')).toEqual(DEFAULT_SETTINGS.osEnv.exclude);
+    expect(declared('unmaskPatterns')).toEqual(DEFAULT_SETTINGS.unmaskPatterns);
+    expect(declared('maskPatternsByEcosystem')).toEqual(DEFAULT_SETTINGS.maskPatternsByEcosystem);
+    expect(declared('maskValueShapes')).toEqual(DEFAULT_SETTINGS.maskValueShapes);
+    expect(declared('discovery.ignoredFolders')).toEqual(DEFAULT_SETTINGS.discovery.ignoredFolders);
+    expect(declared('discovery.include')).toEqual(DEFAULT_SETTINGS.discovery.include);
+    expect(declared('defaultEnvironment')).toEqual(DEFAULT_SETTINGS.defaultEnvironment);
+    expect(declared('defaultEnvironmentByProject')).toEqual(DEFAULT_SETTINGS.defaultEnvironmentByProject);
     expect(declared('dotnet.jsonLayers')).toEqual(DEFAULT_SETTINGS.dotnet.jsonLayers);
     expect(declared('python.envFiles')).toEqual(DEFAULT_SETTINGS.python.envFiles);
     expect(declared('python.fileOverridesOs')).toEqual(DEFAULT_SETTINGS.python.fileOverridesOs);
@@ -74,6 +103,10 @@ describe('package.json contribution defaults', () => {
     const keys = Object.keys(manifest.contributes.configuration.properties).sort();
     expect(keys).toEqual([
       'effectiveConfig.compose.files',
+      'effectiveConfig.defaultEnvironment',
+      'effectiveConfig.defaultEnvironmentByProject',
+      'effectiveConfig.discovery.ignoredFolders',
+      'effectiveConfig.discovery.include',
       'effectiveConfig.dotnet.jsonLayers',
       'effectiveConfig.go.viper.configName',
       'effectiveConfig.go.viper.configPaths',
@@ -83,6 +116,8 @@ describe('package.json contribution defaults', () => {
       'effectiveConfig.helm.valueFiles',
       'effectiveConfig.layers.custom',
       'effectiveConfig.maskPatterns',
+      'effectiveConfig.maskPatternsByEcosystem',
+      'effectiveConfig.maskValueShapes',
       'effectiveConfig.node.framework',
       'effectiveConfig.osEnv.exclude',
       'effectiveConfig.osEnv.include',
@@ -97,7 +132,17 @@ describe('package.json contribution defaults', () => {
       'effectiveConfig.rust.envPrefixSeparator',
       'effectiveConfig.rust.envSeparator',
       'effectiveConfig.rust.environmentVariables',
+      'effectiveConfig.unmaskPatterns',
     ].sort());
+  });
+});
+
+describe('maskPatternsFor', () => {
+  /** Validates that an ecosystem's patterns are appended to the global ones, and other kinds get only the global ones. */
+  it('adds the ecosystem patterns after the global ones', () => {
+    const s = { ...DEFAULT_SETTINGS, maskPatterns: ['*Key*'], maskPatternsByEcosystem: { python: ['*DSN*'] } };
+    expect(maskPatternsFor(s, 'python')).toEqual(['*Key*', '*DSN*']);
+    expect(maskPatternsFor(s, 'dotnet')).toEqual(['*Key*']);
   });
 });
 
@@ -105,10 +150,5 @@ describe('discovery globs', () => {
   it('builds the marker glob from the marker file list', () => {
     expect(pythonMarkerGlob()).toBe(`**/{${PYTHON_MARKERS.join(',')}}`);
     expect(pythonMarkerGlob()).toBe('**/{pyproject.toml,requirements.txt,setup.py,setup.cfg,Pipfile}');
-  });
-
-  it('builds the exclude glob from the ignored folder list', () => {
-    expect(pythonExcludeGlob()).toBe(`**/{${IGNORED_FOLDERS.join(',')}}/**`);
-    expect(pythonExcludeGlob()).toBe('**/{node_modules,.venv,venv,env,__pycache__,site-packages,.git,bin,obj}/**');
   });
 });
