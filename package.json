@@ -202,6 +202,60 @@
           "scope": "resource",
           "description": "Variables, in priority order, that name the config-rs run mode substituted for {env}."
         },
+        "effectiveConfig.layers.custom": {
+          "type": "array",
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Extra configuration files merged into a project, for sources the extension does not simulate (for example `AddYamlFile(\"config/local.yaml\")`). Each layer merges key by key, like every other layer. Set it in a folder's settings to apply it to that folder's projects only.",
+          "items": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "markdownDescription": "File path relative to the project folder, or absolute. `{env}` is replaced by the selected environment."
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "json",
+                  "yaml",
+                  "dotenv",
+                  "properties"
+                ],
+                "markdownDescription": "How the file is read. When omitted, inferred from the file name: `.json`, `.yaml`/`.yml`, `.properties`, or `.env` and names starting with `.env.`."
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "default": "custom",
+                "markdownDescription": "Kind recorded on the layer, `custom` by default. Priorities anchor on the kinds of the built-in layers only, not on custom ones."
+              },
+              "sensitive": {
+                "type": "boolean",
+                "markdownDescription": "Masks every value of the layer. When omitted, a path containing `secret` masks the layer."
+              },
+              "priority": {
+                "type": "string",
+                "default": "highest",
+                "pattern": "^(?:[Hh][Ii][Gg][Hh][Ee][Ss][Tt]|[Ll][Oo][Ww][Ee][Ss][Tt]|(?:[Aa][Ff][Tt][Ee][Rr]|[Bb][Ee][Ff][Oo][Rr][Ee]):\\S+)$",
+                "patternErrorMessage": "Use highest, lowest, after:<kind> or before:<kind>, for example after:json.",
+                "markdownDescription": "Where the layer goes in the merge order: `highest` (default), `lowest`, `after:<kind>` (after the last layer of that kind) or `before:<kind>` (before the first). Kinds include `json`, `userSecrets`, `envOs`, `envProfile`, `commandLine` and `dotenv`. When no layer has the kind, the layer goes on top."
+              },
+              "projects": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "markdownDescription": "Globs (`*` = any characters, case-insensitive) of the project folders, relative to the workspace folder, that the layer applies to; `.` is the workspace folder itself. When omitted, it applies to every project."
+              }
+            }
+          }
+        },
         "effectiveConfig.maskPatterns": {
           "type": "array",
           "items": {

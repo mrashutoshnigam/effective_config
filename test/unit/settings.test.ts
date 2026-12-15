@@ -83,6 +83,7 @@ describe('package.json contribution defaults', () => {
       'effectiveConfig.go.viper.envPrefix',
       'effectiveConfig.helm.set',
       'effectiveConfig.helm.valueFiles',
+      'effectiveConfig.layers.custom',
       'effectiveConfig.maskPatterns',
       'effectiveConfig.maskPatternsByEcosystem',
       'effectiveConfig.maskValueShapes',
