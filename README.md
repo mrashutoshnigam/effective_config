@@ -142,7 +142,7 @@ A folder holding `config/application.rb` is a `[Rails]` project.
 1. `.env`, `.env.{env}`, `.env.local` (skipped in `test`), `.env.{env}.local`. dotenv never overrides, so the most specific file wins.
 2. OS variables, which win.
 
-The environment comes from `RAILS_ENV`, then `RACK_ENV`, in the OS only (Rails reads it before dotenv loads), else `development`. When the `Gemfile` names neither `dotenv` nor `dotenv-rails` (or there is no `Gemfile`), Rails loads no `.env` file: the files are left out, only OS variables they name are shown, and an info says so.
+The environment comes from `RAILS_ENV`, then `RACK_ENV`, in the OS only (Rails reads it before dotenv loads), else `development`. When the `Gemfile` names neither `dotenv` nor `dotenv-rails` (or there is no `Gemfile`), Rails loads no `.env` file: the files are left out, only OS variables are shown (by default those the files name), and an info says so.
 
 ### Go with Viper (lowest priority first)
 A folder whose `go.mod` requires `github.com/spf13/viper` is a `[Go]` project. The profile picker lists the Go configurations of `.vscode/launch.json`; the environment picker chooses an overlay file.
@@ -202,6 +202,9 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 | `effectiveConfig.defaultEnvironment` | `""` | Environment preselected for every project that offers it, in any case, e.g. `Production`. Empty keeps each ecosystem's own default; a project without that environment keeps its own default too. |
 | `effectiveConfig.defaultEnvironmentByProject` | `{}` | Preselected environment per project name, e.g. `{"my-api": "Staging"}`. Beats `defaultEnvironment` for every project with that name. |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
+| `effectiveConfig.osEnv.mode` | `"filtered"` | Which OS variables the OS layer shows: `filtered` (each language's own relevance rules, plus `osEnv.include`), `all`, or `none`. The OS environment still selects the environment and resolves placeholders in every mode. `all` can show secrets whose names no mask pattern matches (for example `DATABASE_URL`): add them to `maskPatterns` or `osEnv.exclude`. Without an OS layer, a custom layer placed `before:envOs` or `after:envOs` goes highest. |
+| `effectiveConfig.osEnv.include` | `[]` | Case-insensitive globs of variable names to show in `filtered` mode even when the language finds them irrelevant. |
+| `effectiveConfig.osEnv.exclude` | `[]` | Case-insensitive globs of variable names never shown, in any mode other than `none`; wins over `osEnv.include`. |
 | `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |
 | `effectiveConfig.python.fileOverridesOs` | `false` | When true, env files override OS variables. |
 | `effectiveConfig.python.envPrefixes` | `[]` | OS variables with these prefixes are shown even when no file defines them. |
@@ -212,6 +215,10 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 | `effectiveConfig.rust.envPrefixSeparator` | `""` | Text between prefix and key; empty uses the separator when set, else `_`. Can be set per folder. |
 | `effectiveConfig.rust.envSeparator` | `"__"` | Text splitting variable names into nested keys; empty keeps keys flat. Can be set per folder. |
 | `effectiveConfig.rust.environmentVariables` | `["RUN_MODE", "APP_ENV"]` | Variables, in order, that name the run mode. Can be set per folder. |
+
+### OS environment filtering
+
+`filtered` keeps what each language already shows: .NET variables whose first key segment is a known top-level key (plus `ASPNETCORE_*` and `DOTNET_*`), Python, Node, Laravel and Rails variables matching a key from a file or a prefix, and Spring variables of known keys or starting `SPRING_`. `all` shows every variable. Go (Viper) and Rust (config-rs) read a variable only through the name a key or prefix implies, so for them `all` and `include` add nothing; `none` and `exclude` still hide variables. Docker Compose, Helm and Kubernetes have no OS layer and ignore these settings.
 
 ### Masking precedence
 

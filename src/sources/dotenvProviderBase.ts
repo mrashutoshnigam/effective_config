@@ -5,6 +5,7 @@ import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selec
 import { expandDotenvValue, parseDotenv, type DotenvEntry } from './dotenv';
 import { readFileLayers } from './fileLayers';
 import type { FileSystem } from './fileSystem';
+import { DEFAULT_OS_ENV_POLICY, selectOsEnv, type OsEnvPolicy } from './osEnvPolicy';
 
 /** Construction options shared by every provider built on {@link DotenvProviderBase}. */
 export interface DotenvProviderOptions {
@@ -12,6 +13,8 @@ export interface DotenvProviderOptions {
   fs: FileSystem;
   /** OS environment variables (undefined values already dropped). */
   osEnv: Record<string, string>;
+  /** Which OS variables the OS layer shows; defaults to each language's own relevance filter. */
+  osEnvPolicy?: OsEnvPolicy;
   /** Env file patterns, lowest priority first; `{env}` is the environment placeholder. */
   envFiles: string[];
   /** When true, file layers rank above the OS layer. */
@@ -256,7 +259,7 @@ export abstract class DotenvProviderBase<O extends DotenvProviderOptions = Doten
    * @returns The layer, or undefined when no OS variable qualifies.
    */
   private buildOsLayer(others: Layer[]): Layer | undefined {
-    const { osEnv, envPrefixes } = this.options;
+    const { osEnv, envPrefixes, osEnvPolicy = DEFAULT_OS_ENV_POLICY } = this.options;
     const knownKeys = new Set<string>();
     for (const layer of others) {
       for (const e of layer.entries) {
@@ -264,13 +267,9 @@ export abstract class DotenvProviderBase<O extends DotenvProviderOptions = Doten
       }
     }
     const prefixes = envPrefixes.map((p) => p.toLowerCase());
-    const entries: LayerEntry[] = [];
-    for (const [name, value] of Object.entries(osEnv)) {
-      const key = this.key(name);
-      if (knownKeys.has(normalizeKey(key)) || prefixes.some((p) => p !== '' && name.toLowerCase().startsWith(p))) {
-        entries.push({ key, value });
-      }
-    }
+    const relevant = Object.fromEntries(Object.entries(osEnv).filter(([name]) =>
+      knownKeys.has(normalizeKey(this.key(name))) || prefixes.some((p) => p !== '' && name.toLowerCase().startsWith(p))));
+    const entries: LayerEntry[] = Object.entries(selectOsEnv(osEnv, relevant, osEnvPolicy)).map(([name, value]) => ({ key: this.key(name), value }));
     return entries.length > 0 ? { id: 'envOs', label: 'Environment (OS)', kind: 'envOs', sensitive: false, entries } : undefined;
   }
 }

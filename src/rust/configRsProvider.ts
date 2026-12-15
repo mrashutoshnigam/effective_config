@@ -7,6 +7,7 @@ import type { FileSystem } from '../sources/fileSystem';
 import { structuredValuesSource } from '../sources/structuredFiles';
 import { applyReplaceMerge, type ValueShape, type ValuesSource } from '../sources/structuredValues';
 import type { ConfigRsSettings } from './settings';
+import { DEFAULT_OS_ENV_POLICY, selectOsEnv, type OsEnvPolicy } from '../sources/osEnvPolicy';
 
 /** Construction options of {@link ConfigRsProvider}. */
 export interface ConfigRsProviderOptions {
@@ -14,6 +15,8 @@ export interface ConfigRsProviderOptions {
   fs: FileSystem;
   /** OS environment variables (undefined values already dropped). */
   osEnv: Record<string, string>;
+  /** Which OS variables the OS layer shows; defaults to each language's own relevance filter. */
+  osEnvPolicy?: OsEnvPolicy;
   /** The config-rs settings. */
   settings: ConfigRsSettings;
 }
@@ -166,7 +169,7 @@ export class ConfigRsProvider implements ConfigProvider {
     const shapes = new Map<string, ValueShape>();
     if (envPrefix !== '') {
       const pattern = `${envPrefix}${prefixSeparator}`.toLowerCase();
-      for (const [name, value] of Object.entries(this.options.osEnv)) {
+      for (const [name, value] of Object.entries(selectOsEnv(this.options.osEnv, this.options.osEnv, this.options.osEnvPolicy ?? DEFAULT_OS_ENV_POLICY))) {
         const lower = name.toLowerCase();
         if (!lower.startsWith(pattern) || lower.length === pattern.length) {
           continue;

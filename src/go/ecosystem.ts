@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
+import { currentSettings, ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { findViperProjects, GO_KIND, GO_MARKER_GLOB, ownsGoFileName, IGNORED_FOLDERS } from './projectDiscovery';
 import { readViperSettings } from './settings';
@@ -25,7 +25,7 @@ export const GO_ECOSYSTEM: Ecosystem = {
   createProvider(project) {
     const settings = readViperSettings(settingsSource(vscode.Uri.file(project.dir)));
     const workspaceRoot = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(project.dir))?.uri.fsPath;
-    return new ViperProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), settings, workspaceRoot });
+    return new ViperProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), osEnvPolicy: currentSettings().osEnv, settings, workspaceRoot });
   },
   /** @inheritdoc */
   ownsFileName: ownsGoFileName,

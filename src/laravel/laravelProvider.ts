@@ -4,6 +4,7 @@ import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selec
 import { DOTENV_WATCH_GLOBS } from '../sources/dotenvEnvironments';
 import { DotenvProviderBase, type DotenvProviderOptions, type ProcessEnvironment } from '../sources/dotenvProviderBase';
 import type { FileSystem } from '../sources/fileSystem';
+import type { OsEnvPolicy } from '../sources/osEnvPolicy';
 import { UNSET_ENVIRONMENT } from './projectDiscovery';
 
 /** Construction options of {@link LaravelProvider}. */
@@ -12,6 +13,8 @@ export interface LaravelProviderOptions {
   fs: FileSystem;
   /** OS environment variables (undefined values already dropped). */
   osEnv: Record<string, string>;
+  /** Which OS variables the OS layer shows; defaults to each language's own relevance filter. */
+  osEnvPolicy?: OsEnvPolicy;
 }
 
 /** Merge label shown in the panel. */
@@ -95,13 +98,13 @@ export class LaravelProvider implements ConfigProvider {
 
   /** @inheritdoc */
   async buildLayers(project: ProjectInfo, selection: Selection): Promise<LayerBuild> {
-    const { fs, osEnv } = this.options;
+    const { fs, osEnv, osEnvPolicy } = this.options;
     const appEnv = selection.environment === UNSET_ENVIRONMENT ? undefined : selection.environment;
     const names = await fs.listDir(project.dir);
     const specific = appEnv === undefined ? undefined : `.env.${appEnv}`;
     const file = specific !== undefined && names.includes(specific) ? specific : '.env';
     const reader = new LaravelFileReader(
-      { fs, osEnv, envFiles: [file], fileOverridesOs: false, envPrefixes: [], nestedDelimiter: '', environmentVariables: [APP_ENV] },
+      { fs, osEnv, osEnvPolicy, envFiles: [file], fileOverridesOs: false, envPrefixes: [], nestedDelimiter: '', environmentVariables: [APP_ENV] },
       appEnv,
     );
     const built = await reader.buildLayers(project, selection);

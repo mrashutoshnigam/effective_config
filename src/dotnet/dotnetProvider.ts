@@ -4,6 +4,7 @@ import { normalizeKey, splitKey } from '../engine/keys';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { parseJsonLayer } from '../sources/jsonLayer';
 import { envVarEntries, filterOsEnv } from '../sources/envVars';
+import { DEFAULT_OS_ENV_POLICY, selectOsEnv, type OsEnvPolicy } from '../sources/osEnvPolicy';
 import { parseCommandLineArgs } from '../sources/commandLine';
 import { parseLaunchSettings, type LaunchProfile } from './launchSettings';
 import { listEnvironments } from './environments';
@@ -17,6 +18,8 @@ export interface DotnetProviderOptions {
   fs: FileSystem;
   /** OS environment variables (undefined values already dropped). */
   osEnv: Record<string, string>;
+  /** Which OS variables the OS layer shows; defaults to each language's own relevance filter. */
+  osEnvPolicy?: OsEnvPolicy;
   /** Host platform, used to locate the user secrets file. */
   platform: NodeJS.Platform;
   /** The user's home directory. */
@@ -123,7 +126,7 @@ export class DotnetProvider implements ConfigProvider {
       }
     }
 
-    const osFiltered = filterOsEnv(osEnv, topLevelKeys);
+    const osFiltered = selectOsEnv(osEnv, filterOsEnv(osEnv, topLevelKeys), this.options.osEnvPolicy ?? DEFAULT_OS_ENV_POLICY);
     if (Object.keys(osFiltered).length > 0) {
       layers.push({ id: 'envOs', label: 'Environment (OS)', kind: 'envOs', sensitive: false, entries: envVarEntries(osFiltered) });
     }

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { ignoredFolders, osEnvironment } from '../hostServices';
+import { currentSettings, ignoredFolders, osEnvironment } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { LaravelProvider } from './laravelProvider';
 import { findLaravelProjects, LARAVEL_KIND, LARAVEL_MARKER_GLOB, ownsLaravelFileName, IGNORED_FOLDERS } from './projectDiscovery';
@@ -22,7 +22,7 @@ export const LARAVEL_ECOSYSTEM: Ecosystem = {
   },
   /** @inheritdoc */
   createProvider() {
-    return new LaravelProvider({ fs: nodeFileSystem, osEnv: osEnvironment() });
+    return new LaravelProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), osEnvPolicy: currentSettings().osEnv });
   },
   /** @inheritdoc */
   ownsFileName: ownsLaravelFileName,

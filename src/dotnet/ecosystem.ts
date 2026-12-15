@@ -57,7 +57,7 @@ export const DOTNET_ECOSYSTEM: Ecosystem = {
   createProvider: () =>
     new DotnetProvider({
       fs: nodeFileSystem,
-      osEnv: osEnvironment(),
+      osEnv: osEnvironment(), osEnvPolicy: currentSettings().osEnv,
       platform: process.platform,
       homeDir: os.homedir(),
       jsonLayers: currentSettings().dotnet.jsonLayers,

@@ -11,6 +11,7 @@ import { parseFlagArgs } from './flags';
 import { parseGoLaunchConfigs, type GoLaunchConfig } from './launchJson';
 import { NO_OVERLAY } from './projectDiscovery';
 import type { ViperSettings } from './settings';
+import { DEFAULT_OS_ENV_POLICY, selectOsEnv, type OsEnvPolicy } from '../sources/osEnvPolicy';
 
 /** Construction options of {@link ViperProvider}. */
 export interface ViperProviderOptions {
@@ -18,6 +19,8 @@ export interface ViperProviderOptions {
   fs: FileSystem;
   /** OS environment variables (undefined values already dropped). */
   osEnv: Record<string, string>;
+  /** Which OS variables the OS layer shows; defaults to each language's own relevance filter. */
+  osEnvPolicy?: OsEnvPolicy;
   /** The Viper settings. */
   settings: ViperSettings;
   /** Workspace folder: a second place to look for `.vscode/launch.json`, and the base of `${workspaceFolder}`. */
@@ -210,13 +213,23 @@ export class ViperProvider implements ConfigProvider {
     const profile = launch.configs.find((c) => c.name === selection.profile);
     const profileEnv = profile ? await this.profileEnvironment(profile, diagnostics, watchPaths) : {};
     const keys = this.settingKeys(sources);
-    sources.push(scalarSource('viperEnvOs', 'Environment (OS)', 'envOs', this.envEntries(keys, this.options.osEnv)));
+    sources.push(scalarSource('viperEnvOs', 'Environment (OS)', 'envOs', this.envEntries(keys, this.osVariables())));
     sources.push(scalarSource('viperEnvProfile', 'launch.json env', 'envProfile', this.envEntries(keys, profileEnv)));
     const flags = parseFlagArgs(profile?.args ?? []).map((f): LayerEntry => ({ key: f.name.split('.').join(':'), value: f.value }));
     sources.push(scalarSource('viperFlags', 'Flags (launch.json args)', 'commandLine', flags));
 
     const merged = applyReplaceMerge(sources.filter((s) => s.layer.entries.length > 0), { tool: 'Viper', nullDeletes: false });
     return { layers: merged.layers, diagnostics: [...diagnostics, ...merged.diagnostics], watchPaths: [...watchPaths] };
+  }
+
+  /**
+   * Applies the OS environment policy; Viper reads a variable only by a key's derived name, so `all` and
+   * `include` add nothing here while `none` and `exclude` hide variables.
+   * @returns The OS variables the policy lets through.
+   */
+  private osVariables(): Record<string, string> {
+    const { osEnv, osEnvPolicy = DEFAULT_OS_ENV_POLICY } = this.options;
+    return selectOsEnv(osEnv, osEnv, osEnvPolicy);
   }
 
   /**

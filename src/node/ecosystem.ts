@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
+import { currentSettings, ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { NodeProvider } from './nodeProvider';
 import { IGNORED_FOLDERS, NODE_KIND, NODE_MARKER, findNodeProjects } from './projectDiscovery';
@@ -24,7 +24,7 @@ export const NODE_ECOSYSTEM: Ecosystem = {
   },
   /** @inheritdoc */
   createProvider() {
-    return new NodeProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), ...readNodeSettings(settingsSource()) });
+    return new NodeProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), osEnvPolicy: currentSettings().osEnv, ...readNodeSettings(settingsSource()) });
   },
   /** @inheritdoc */
   ownsFileName: (fileName) => fileName.toLowerCase() === NODE_MARKER,

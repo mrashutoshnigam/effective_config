@@ -4,6 +4,7 @@ import { DOTENV_WATCH_GLOBS, listDotenvEnvironments } from '../sources/dotenvEnv
 import { DotenvProviderBase, type DotenvProviderOptions } from '../sources/dotenvProviderBase';
 import type { FileSystem } from '../sources/fileSystem';
 import { selectNodePreset, type NodeFrameworkSetting, type NodePreset } from './presets';
+import type { OsEnvPolicy } from '../sources/osEnvPolicy';
 
 /** Construction options of {@link NodeProvider}. */
 export interface NodeProviderOptions {
@@ -11,6 +12,8 @@ export interface NodeProviderOptions {
   fs: FileSystem;
   /** OS environment variables (undefined values already dropped). */
   osEnv: Record<string, string>;
+  /** Which OS variables the OS layer shows; defaults to each language's own relevance filter. */
+  osEnvPolicy?: OsEnvPolicy;
   /** Framework forced by the user; `auto` detects it from `package.json`. */
   framework: NodeFrameworkSetting;
 }
@@ -66,13 +69,14 @@ export class NodeProvider implements ConfigProvider {
    * @returns The provider and the problems met while reading `package.json`.
    */
   private async presetProvider(project: ProjectInfo, environment?: string): Promise<{ provider: PresetDotenvProvider; diagnostics: Diagnostic[] }> {
-    const { fs, osEnv, framework } = this.options;
+    const { fs, osEnv, osEnvPolicy, framework } = this.options;
     const text = (await fs.readFile(project.projectFile)) ?? '';
     const { preset, diagnostics } = selectNodePreset(text, { filePath: project.projectFile, framework });
     const provider = new PresetDotenvProvider(
       {
         fs,
         osEnv,
+        osEnvPolicy,
         envFiles: preset.envFiles.filter((p) => !(preset.skipLocalInTest && environment === TEST_MODE && p === LOCAL_FILE)),
         fileOverridesOs: false,
         envPrefixes: preset.clientPrefix === undefined ? [] : [preset.clientPrefix],

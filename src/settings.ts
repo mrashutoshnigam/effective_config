@@ -2,6 +2,7 @@ import { DEFAULT_JSON_LAYERS } from './dotnet/environments';
 import { MASK_SHAPES, type MaskShape } from './engine/valueShape';
 import { DEFAULT_ENV_FILES, DEFAULT_ENV_NAME_VARIABLES } from './python/environments';
 import { PYTHON_MARKERS } from './python/projectDiscovery';
+import { DEFAULT_OS_ENV_POLICY, type OsEnvMode, type OsEnvPolicy } from './sources/osEnvPolicy';
 
 /** Reads values of the `effectiveConfig` settings section by key relative to that section. */
 export interface SettingsSource {
@@ -17,6 +18,8 @@ export interface SettingsSource {
 export interface Settings {
   /** Glob patterns (case-insensitive) of keys whose values are masked. */
   maskPatterns: string[];
+  /** Which OS environment variables the OS layer shows. */
+  osEnv: OsEnvPolicy;
   /** Glob patterns (case-insensitive) of keys never masked by a pattern or value shape; secret layers stay masked. */
   unmaskPatterns: string[];
   /** Extra mask patterns by ecosystem kind (`dotnet`, `python`, `spring`, ...), added to {@link Settings.maskPatterns}. */
@@ -60,6 +63,7 @@ export const DEFAULT_MASK_PATTERNS: readonly string[] = ['*Password*', '*Secret*
 /** The defaults of every setting. They must equal the defaults declared in `package.json` (a test enforces this). */
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   maskPatterns: [...DEFAULT_MASK_PATTERNS],
+  osEnv: { ...DEFAULT_OS_ENV_POLICY, include: [], exclude: [] },
   unmaskPatterns: [],
   maskPatternsByEcosystem: {},
   maskValueShapes: [],
@@ -86,6 +90,12 @@ function stringList(source: SettingsSource, key: string, fallback: readonly stri
 function primitive<T extends string | boolean>(source: SettingsSource, key: string, fallback: T): T {
   const value = source.get<unknown>(key);
   return typeof value === typeof fallback ? (value as T) : fallback;
+}
+
+/** Reads the OS environment mode, falling back to the default when the value is not a known mode. */
+function osEnvMode(source: SettingsSource, fallback: OsEnvMode): OsEnvMode {
+  const value = source.get<unknown>('osEnv.mode');
+  return value === 'filtered' || value === 'all' || value === 'none' ? value : fallback;
 }
 
 /** Reads a map of strings by name, dropping entries whose value is not a string. */
@@ -141,6 +151,11 @@ export function readSettings(source: SettingsSource): Settings {
   const d = DEFAULT_SETTINGS;
   return {
     maskPatterns: stringList(source, 'maskPatterns', d.maskPatterns),
+    osEnv: {
+      mode: osEnvMode(source, d.osEnv.mode),
+      include: stringList(source, 'osEnv.include', d.osEnv.include),
+      exclude: stringList(source, 'osEnv.exclude', d.osEnv.exclude),
+    },
     unmaskPatterns: stringList(source, 'unmaskPatterns', d.unmaskPatterns),
     maskPatternsByEcosystem: listMap(source, 'maskPatternsByEcosystem'),
     maskValueShapes: shapeList(source, 'maskValueShapes'),

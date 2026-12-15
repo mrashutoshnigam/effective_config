@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
+import { currentSettings, ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { ConfigRsProvider } from './configRsProvider';
 import { findConfigRsProjects, ownsRustFileName, RUST_KIND, RUST_MARKER_GLOB, IGNORED_FOLDERS } from './projectDiscovery';
@@ -24,7 +24,7 @@ export const RUST_ECOSYSTEM: Ecosystem = {
   /** @inheritdoc */
   createProvider(project) {
     const settings = readConfigRsSettings(settingsSource(vscode.Uri.file(project.dir)));
-    return new ConfigRsProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), settings });
+    return new ConfigRsProvider({ fs: nodeFileSystem, osEnv: osEnvironment(), osEnvPolicy: currentSettings().osEnv, settings });
   },
   /** @inheritdoc */
   ownsFileName: ownsRustFileName,

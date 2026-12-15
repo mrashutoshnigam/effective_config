@@ -9,6 +9,7 @@ import { configAppliesTo, configProfiles, parseJavaLaunchConfigs, type JavaLaunc
 import { resolvePlaceholders } from './placeholders';
 import { WATCH_GLOBS } from './locations';
 import { parseProfileList } from './profiles';
+import { DEFAULT_OS_ENV_POLICY, selectOsEnv, type OsEnvPolicy } from '../sources/osEnvPolicy';
 import { unsimulatedEnvKey, unsimulatedPropertyKey, type UnsimulatedKey } from './unsimulated';
 import { parsePropertyName, SpringKeyRegistry } from './springKeys';
 
@@ -18,6 +19,8 @@ export interface SpringProviderOptions {
   fs: FileSystem;
   /** OS environment variables (undefined values already dropped). */
   osEnv: Record<string, string>;
+  /** Which OS variables the OS layer shows; defaults to each language's own relevance filter. */
+  osEnvPolicy?: OsEnvPolicy;
   /** Workspace folder whose `.vscode/launch.json` is read; undefined means no launch configurations. */
   workspaceFolder: string | undefined;
 }
@@ -150,13 +153,13 @@ export class SpringProvider implements ConfigProvider {
     watchPaths.push(...data.watchPaths);
     const layers: Layer[] = [...data.layers];
 
-    const osLayer = this.osLayer(registry);
-    layers.push(osLayer);
+    const os = this.osLayers(registry);
+    layers.push(os.shown);
     if (config) {
       layers.push(...this.launchLayers(config, envFile, registry));
     }
     this.noteUnsimulated(config, envFile, new Set(data.notedKeys), diagnostics);
-    this.resolveAll(layers, registry, osLayer, diagnostics);
+    this.resolveAll(layers, registry, os, diagnostics);
 
     return { layers: layers.filter((l) => l.entries.length > 0), diagnostics, watchPaths };
   }
@@ -165,12 +168,15 @@ export class SpringProvider implements ConfigProvider {
    * Builds the OS environment layer from the variables relevant to the file keys: those that are a known
    * key's env form, share its first `_` token, or start with `SPRING_`. Placeholders add more later.
    * @param registry Keys registered from the config files.
-   * @returns The layer.
+   * @returns The layer the user's policy shows, and the relevant one placeholders resolve from.
    */
-  private osLayer(registry: SpringKeyRegistry): Layer {
-    const relevant = Object.entries(this.options.osEnv)
-      .filter(([name]) => registry.matchEnvVar(name) !== undefined || registry.sharesTopLevel(name) || SPRING_ENV_VAR.test(name));
-    return layer('envOs', 'Environment (OS)', relevant.map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })));
+  private osLayers(registry: SpringKeyRegistry): { shown: Layer; relevant: Layer } {
+    const { osEnv, osEnvPolicy = DEFAULT_OS_ENV_POLICY } = this.options;
+    const relevant = Object.fromEntries(Object.entries(osEnv)
+      .filter(([name]) => registry.matchEnvVar(name) !== undefined || registry.sharesTopLevel(name) || SPRING_ENV_VAR.test(name)));
+    const toLayer = (vars: Record<string, string>): Layer =>
+      layer('envOs', 'Environment (OS)', Object.entries(vars).map(([name, value]): LayerEntry => ({ key: registry.envVarKey(name), value })));
+    return { relevant: toLayer(relevant), shown: toLayer(selectOsEnv(osEnv, relevant, osEnvPolicy)) };
   }
 
   /**
@@ -269,18 +275,19 @@ export class SpringProvider implements ConfigProvider {
 
   /**
    * Resolves placeholders in the winning contribution of every key. A key's other contributions keep
-   * their raw text. Placeholders that miss the merged result fall back to the unfiltered OS environment,
-   * and a variable found there is added to the OS layer.
+   * their raw text. Placeholders resolve from the relevant OS variables whatever the policy shows, then
+   * fall back to the unfiltered OS environment; a variable found there is added to the OS layer unless
+   * the policy hides it.
    * @param layers All layers, lowest priority first; winning entries are replaced in place.
    * @param registry Key registry.
-   * @param osLayer The OS layer, which receives variables read only by placeholders.
+   * @param os The shown OS layer, which receives variables read only by placeholders, and the relevant one.
    * @param diagnostics Receives unresolved-placeholder, cycle and limit notes; messages never quote values.
    */
-  private resolveAll(layers: Layer[], registry: SpringKeyRegistry, osLayer: Layer, diagnostics: Diagnostic[]): void {
+  private resolveAll(layers: Layer[], registry: SpringKeyRegistry, os: { shown: Layer; relevant: Layer }, diagnostics: Diagnostic[]): void {
     const merged = mergeLayers(layers, []);
-    const byKey = new Map(merged.map((m) => [m.key.toLowerCase(), m]));
-    const { osEnv } = this.options;
-    const osKeys = new Set(osLayer.entries.map((e) => e.key.toLowerCase()));
+    const byKey = new Map(mergeLayers(layers.map((l) => (l === os.shown ? os.relevant : l)), []).map((m) => [m.key.toLowerCase(), m]));
+    const { osEnv, osEnvPolicy = DEFAULT_OS_ENV_POLICY } = this.options;
+    const osKeys = new Set(os.shown.entries.map((e) => e.key.toLowerCase()));
     /** Last entry index per lower-cased key, for each layer; built once instead of scanning per placeholder. */
     const lastIndex = layers.map((layer) => new Map(layer.entries.map((e, i) => [e.key.toLowerCase(), i])));
     /**
@@ -299,9 +306,10 @@ export class SpringProvider implements ConfigProvider {
         return undefined;
       }
       const key = registry.envVarKey(name);
-      if (!osKeys.has(key.toLowerCase())) {
+      const read = { [name]: raw };
+      if (!osKeys.has(key.toLowerCase()) && Object.hasOwn(selectOsEnv(read, read, osEnvPolicy), name)) {
         osKeys.add(key.toLowerCase());
-        osLayer.entries.push({ key, value: raw });
+        os.shown.entries.push({ key, value: raw });
       }
       return { value: raw, key };
     };
