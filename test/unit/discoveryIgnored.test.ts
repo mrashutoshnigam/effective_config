@@ -11,7 +11,7 @@ import { memoryFs } from './support/memoryFs';
 function dirs(listing: Record<string, string[]>): FileSystem {
   return {
     readFile: async () => undefined,
-    listDir: async (d) => listing[d.replace(/\\/g, '/')] ?? [],
+    listDir: async (d: string) => listing[d.replace(/\\/g, '/')] ?? [],
     exists: async () => false,
   } as unknown as FileSystem;
 }
