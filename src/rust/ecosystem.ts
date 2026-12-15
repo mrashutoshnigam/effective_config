@@ -4,7 +4,7 @@ import type { Ecosystem } from '../ecosystem';
 import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { ConfigRsProvider } from './configRsProvider';
-import { findConfigRsProjects, ownsRustFileName, RUST_EXCLUDE_GLOB, RUST_KIND, RUST_MARKER_GLOB, IGNORED_FOLDERS } from './projectDiscovery';
+import { findConfigRsProjects, ownsRustFileName, RUST_KIND, RUST_MARKER_GLOB, IGNORED_FOLDERS } from './projectDiscovery';
 import { readConfigRsSettings } from './settings';
 
 /**

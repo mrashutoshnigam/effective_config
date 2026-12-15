@@ -3,7 +3,7 @@ import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
 import { ignoredFolders, osEnvironment } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
-import { findRailsProjects, ownsRailsFileName, RAILS_EXCLUDE_GLOB, RAILS_KIND, RAILS_MARKER_GLOB, IGNORED_FOLDERS } from './projectDiscovery';
+import { findRailsProjects, ownsRailsFileName, RAILS_KIND, RAILS_MARKER_GLOB, IGNORED_FOLDERS } from './projectDiscovery';
 import { RailsProvider } from './railsProvider';
 
 /**

@@ -4,7 +4,7 @@ import type { Ecosystem } from '../ecosystem';
 import { ignoredFolders, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { HelmProvider } from './helmProvider';
-import { findHelmProjects, HELM_EXCLUDE_GLOB, HELM_KIND, HELM_MARKER_GLOB, ownsHelmFileName, IGNORED_FOLDERS } from './projectDiscovery';
+import { findHelmProjects, HELM_KIND, HELM_MARKER_GLOB, ownsHelmFileName, IGNORED_FOLDERS } from './projectDiscovery';
 import { readHelmSettings } from './settings';
 
 /**

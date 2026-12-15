@@ -3,7 +3,7 @@ import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
 import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
-import { findViperProjects, GO_EXCLUDE_GLOB, GO_KIND, GO_MARKER_GLOB, ownsGoFileName, IGNORED_FOLDERS } from './projectDiscovery';
+import { findViperProjects, GO_KIND, GO_MARKER_GLOB, ownsGoFileName, IGNORED_FOLDERS } from './projectDiscovery';
 import { readViperSettings } from './settings';
 import { ViperProvider } from './viperProvider';
 

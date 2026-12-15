@@ -17,9 +17,6 @@ export const IGNORED_FOLDERS: readonly string[] = ['node_modules', '.git'];
 /** Workspace glob matching every chart file. */
 export const HELM_MARKER_GLOB = `**/${CHART_FILE}`;
 
-/** Workspace glob excluding {@link IGNORED_FOLDERS}. */
-export const HELM_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
-
 /** Name of a values overlay offered in the dropdown: `values-<name>.yaml` or `values.<name>.yml`. */
 const OVERLAY_NAME = /^values[-.].+\.ya?ml$/i;
 

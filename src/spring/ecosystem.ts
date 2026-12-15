@@ -3,7 +3,7 @@ import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
 import { ignoredFolders, osEnvironment } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
-import { findSpringProjects, ownsSpringFileName, SPRING_EXCLUDE_GLOB, SPRING_KIND, SPRING_MARKER_GLOB, IGNORED_FOLDERS } from './projectDiscovery';
+import { findSpringProjects, ownsSpringFileName, SPRING_KIND, SPRING_MARKER_GLOB, IGNORED_FOLDERS } from './projectDiscovery';
 import { SpringProvider } from './springProvider';
 
 /**

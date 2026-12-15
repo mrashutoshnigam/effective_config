@@ -12,9 +12,6 @@ export const IGNORED_FOLDERS: readonly string[] = ['target', 'node_modules', '.g
 /** Workspace glob matching every crate manifest. */
 export const RUST_MARKER_GLOB = '**/Cargo.toml';
 
-/** Workspace glob excluding {@link IGNORED_FOLDERS}. */
-export const RUST_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
-
 /** A `config = ...` dependency line, or a `[dependencies.config]` table, in `Cargo.toml`. */
 const CONFIG_DEPENDENCY = /^\s*(config\s*=|\[(?:[\w-]+\.)?dependencies\.config\])/m;
 

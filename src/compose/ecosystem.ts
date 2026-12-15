@@ -4,7 +4,7 @@ import type { Ecosystem } from '../ecosystem';
 import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { ComposeProvider } from './composeProvider';
-import { COMPOSE_EXCLUDE_GLOB, COMPOSE_KIND, COMPOSE_MARKER_GLOB, findComposeProjects, ownsComposeFileName, IGNORED_FOLDERS } from './projectDiscovery';
+import { COMPOSE_KIND, COMPOSE_MARKER_GLOB, findComposeProjects, ownsComposeFileName, IGNORED_FOLDERS } from './projectDiscovery';
 import { readComposeSettings } from './settings';
 
 /**

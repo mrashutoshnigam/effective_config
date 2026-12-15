@@ -15,9 +15,6 @@ export const IGNORED_FOLDERS: readonly string[] = ['vendor', 'node_modules', '.g
 /** Workspace glob matching every Go module file. */
 export const GO_MARKER_GLOB = '**/go.mod';
 
-/** Workspace glob excluding {@link IGNORED_FOLDERS}. */
-export const GO_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
-
 /** A requirement of Viper in `go.mod`. */
 const VIPER_MODULE = /\bgithub\.com\/spf13\/viper\b/;
 

@@ -17,9 +17,6 @@ export const IGNORED_FOLDERS: readonly string[] = ['vendor', 'node_modules', '.g
 /** Workspace glob matching every `artisan` file. */
 export const LARAVEL_MARKER_GLOB = `**/${ARTISAN_FILE}`;
 
-/** Workspace glob excluding {@link IGNORED_FOLDERS}. */
-export const LARAVEL_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
-
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.

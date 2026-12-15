@@ -13,9 +13,6 @@ export const IGNORED_FOLDERS: readonly string[] = ['node_modules', '.git'];
 /** Workspace glob matching every YAML file, the candidates for manifests. */
 export const KUBERNETES_CANDIDATE_GLOB = '**/*.{yaml,yml}';
 
-/** Workspace glob excluding {@link IGNORED_FOLDERS}. */
-export const KUBERNETES_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
-
 /** Most YAML files discovery reads, so a huge workspace cannot stall project discovery. */
 export const MAX_CANDIDATE_FILES = 2000;
 

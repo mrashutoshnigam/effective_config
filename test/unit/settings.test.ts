@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { DEFAULT_SETTINGS, maskPatternsFor, pythonExcludeGlob, pythonMarkerGlob, readSettings, type SettingsSource } from '../../src/settings';
-import { IGNORED_FOLDERS, PYTHON_MARKERS } from '../../src/python/projectDiscovery';
+import { DEFAULT_SETTINGS, maskPatternsFor, pythonMarkerGlob, readSettings, type SettingsSource } from '../../src/settings';
+import { PYTHON_MARKERS } from '../../src/python/projectDiscovery';
 
 /** Builds a settings source over a plain key → value map (keys relative to the `effectiveConfig` section). */
 function source(values: Record<string, unknown>): SettingsSource {
@@ -140,10 +140,5 @@ describe('discovery globs', () => {
   it('builds the marker glob from the marker file list', () => {
     expect(pythonMarkerGlob()).toBe(`**/{${PYTHON_MARKERS.join(',')}}`);
     expect(pythonMarkerGlob()).toBe('**/{pyproject.toml,requirements.txt,setup.py,setup.cfg,Pipfile}');
-  });
-
-  it('builds the exclude glob from the ignored folder list', () => {
-    expect(pythonExcludeGlob()).toBe(`**/{${IGNORED_FOLDERS.join(',')}}/**`);
-    expect(pythonExcludeGlob()).toBe('**/{node_modules,.venv,venv,env,__pycache__,site-packages,.git,bin,obj}/**');
   });
 });

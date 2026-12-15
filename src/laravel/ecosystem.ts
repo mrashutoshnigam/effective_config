@@ -4,7 +4,7 @@ import type { Ecosystem } from '../ecosystem';
 import { ignoredFolders, osEnvironment } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { LaravelProvider } from './laravelProvider';
-import { findLaravelProjects, LARAVEL_EXCLUDE_GLOB, LARAVEL_KIND, LARAVEL_MARKER_GLOB, ownsLaravelFileName, IGNORED_FOLDERS } from './projectDiscovery';
+import { findLaravelProjects, LARAVEL_KIND, LARAVEL_MARKER_GLOB, ownsLaravelFileName, IGNORED_FOLDERS } from './projectDiscovery';
 
 /**
  * The Laravel ecosystem: the environment a Laravel application loads from its env file and the OS.

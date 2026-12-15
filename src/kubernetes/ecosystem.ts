@@ -7,7 +7,6 @@ import { KubernetesProvider } from './kubernetesProvider';
 import {
   findKubernetesProjects,
   KUBERNETES_CANDIDATE_GLOB,
-  KUBERNETES_EXCLUDE_GLOB,
   KUBERNETES_KIND,
   MAX_CANDIDATE_FILES,
   MAX_MANIFEST_CHARS,

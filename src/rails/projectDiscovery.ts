@@ -14,9 +14,6 @@ export const IGNORED_FOLDERS: readonly string[] = ['vendor', 'node_modules', '.g
 /** Workspace glob matching every Rails application file. */
 export const RAILS_MARKER_GLOB = '**/config/application.rb';
 
-/** Workspace glob excluding {@link IGNORED_FOLDERS}. */
-export const RAILS_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
-
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.

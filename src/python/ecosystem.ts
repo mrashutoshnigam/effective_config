@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
 import { ignoredFolders, currentSettings, osEnvironment } from '../hostServices';
-import { pythonExcludeGlob, pythonMarkerGlob } from '../settings';
+import { pythonMarkerGlob } from '../settings';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { PYTHON_KIND, dropFallbackInClaimedRoots, findPythonProjects, IGNORED_FOLDERS } from './projectDiscovery';
 import { PythonProvider } from './pythonProvider';

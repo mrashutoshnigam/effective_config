@@ -1,7 +1,7 @@
 import { DEFAULT_JSON_LAYERS } from './dotnet/environments';
 import { MASK_SHAPES, type MaskShape } from './engine/valueShape';
 import { DEFAULT_ENV_FILES, DEFAULT_ENV_NAME_VARIABLES } from './python/environments';
-import { IGNORED_FOLDERS, PYTHON_MARKERS } from './python/projectDiscovery';
+import { PYTHON_MARKERS } from './python/projectDiscovery';
 
 /** Reads values of the `effectiveConfig` settings section by key relative to that section. */
 export interface SettingsSource {
@@ -164,9 +164,4 @@ export function readSettings(source: SettingsSource): Settings {
 /** Glob of files marking a Python project. */
 export function pythonMarkerGlob(): string {
   return `**/{${PYTHON_MARKERS.join(',')}}`;
-}
-
-/** Glob of folders ignored when looking for Python project markers. */
-export function pythonExcludeGlob(): string {
-  return `**/{${IGNORED_FOLDERS.join(',')}}/**`;
 }
