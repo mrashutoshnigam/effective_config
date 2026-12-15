@@ -107,7 +107,7 @@ describe('RailsProvider', () => {
     expect((await build(make(), { environment: 'development' })).build.diagnostics).toEqual([]);
     expect((await build(make({}, { '/r/Gemfile': "gem 'dotenv'\n" }), { environment: 'development' })).build.diagnostics).toEqual([]);
     const without = await build(make({}, { '/r/Gemfile': "gem 'rails'\n" }), { environment: 'development' });
-    expect(without.build.diagnostics).toEqual([{ severity: 'info', message: 'the Gemfile names neither dotenv nor dotenv-rails, so Rails loads no .env file; only OS variables they name are shown' }]);
+    expect(without.build.diagnostics).toEqual([{ severity: 'info', message: 'the Gemfile names neither dotenv nor dotenv-rails, so Rails loads no .env file; only OS variables apply' }]);
   });
 
   /**

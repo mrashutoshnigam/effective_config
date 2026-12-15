@@ -142,7 +142,7 @@ A folder holding `config/application.rb` is a `[Rails]` project.
 1. `.env`, `.env.{env}`, `.env.local` (skipped in `test`), `.env.{env}.local`. dotenv never overrides, so the most specific file wins.
 2. OS variables, which win.
 
-The environment comes from `RAILS_ENV`, then `RACK_ENV`, in the OS only (Rails reads it before dotenv loads), else `development`. When the `Gemfile` names neither `dotenv` nor `dotenv-rails` (or there is no `Gemfile`), Rails loads no `.env` file: the files are left out, only OS variables they name are shown, and an info says so.
+The environment comes from `RAILS_ENV`, then `RACK_ENV`, in the OS only (Rails reads it before dotenv loads), else `development`. When the `Gemfile` names neither `dotenv` nor `dotenv-rails` (or there is no `Gemfile`), Rails loads no `.env` file: the files are left out, only OS variables are shown (by default those the files name), and an info says so.
 
 ### Go with Viper (lowest priority first)
 A folder whose `go.mod` requires `github.com/spf13/viper` is a `[Go]` project. The profile picker lists the Go configurations of `.vscode/launch.json`; the environment picker chooses an overlay file.
@@ -195,7 +195,7 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 | `effectiveConfig.layers.custom` | `[]` | Extra files merged into a project: `path`, optional `format`, `kind`, `sensitive`, `priority` and `projects`. See [Custom layers](#custom-layers-any-project). Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
-| `effectiveConfig.osEnv.mode` | `"filtered"` | Which OS variables the OS layer shows: `filtered` (each language's own relevance rules, plus `osEnv.include`), `all`, or `none`. The OS environment still selects the environment and resolves placeholders in every mode. |
+| `effectiveConfig.osEnv.mode` | `"filtered"` | Which OS variables the OS layer shows: `filtered` (each language's own relevance rules, plus `osEnv.include`), `all`, or `none`. The OS environment still selects the environment and resolves placeholders in every mode. `all` can show secrets whose names no mask pattern matches (for example `DATABASE_URL`): add them to `maskPatterns` or `osEnv.exclude`. Without an OS layer, a custom layer placed `before:envOs` or `after:envOs` goes highest. |
 | `effectiveConfig.osEnv.include` | `[]` | Case-insensitive globs of variable names to show in `filtered` mode even when the language finds them irrelevant. |
 | `effectiveConfig.osEnv.exclude` | `[]` | Case-insensitive globs of variable names never shown, in any mode other than `none`; wins over `osEnv.include`. |
 | `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |

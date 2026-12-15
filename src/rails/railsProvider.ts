@@ -83,10 +83,10 @@ export class RailsProvider implements ConfigProvider {
     const diagnostics = [...built.diagnostics];
     let layers = built.layers;
     if (gemfile === undefined || !DOTENV_GEM.test(gemfile)) {
-      // Rails never reads the files then, so they must not look effective; the OS variables they name
-      // (the OS layer keeps only those) are still what the app sees.
+      // Rails never reads the files then, so they must not look effective; the OS variables are still
+      // what the app sees.
       layers = layers.filter((l) => l.kind !== 'dotenv');
-      diagnostics.push({ severity: 'info', message: 'the Gemfile names neither dotenv nor dotenv-rails, so Rails loads no .env file; only OS variables they name are shown' });
+      diagnostics.push({ severity: 'info', message: 'the Gemfile names neither dotenv nor dotenv-rails, so Rails loads no .env file; only OS variables apply' });
     }
     return { layers, diagnostics, watchPaths: [...built.watchPaths, gemfilePath] };
   }
