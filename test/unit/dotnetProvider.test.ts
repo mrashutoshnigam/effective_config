@@ -155,6 +155,19 @@ describe('DotnetProvider.buildLayers', () => {
   });
 });
 
+describe('DotnetProvider — UserSecretsId from Directory.Build.props', () => {
+  const dir = path.join(FIXTURES, 'SharedProps', 'Api');
+  const api: ProjectInfo = { id: 'api', name: 'SharedPropsApi', dir, projectFile: path.join(dir, 'SharedPropsApi.csproj'), kind: 'dotnet' };
+  const secrets = 'C:\\A\\Microsoft\\UserSecrets\\effective-config-SharedPropsApi\\secrets.json';
+
+  /** Validates the fixture whose id is only in the shared props file. Expected: a User Secrets layer, and both files watched. */
+  it('loads the secrets of the shared id', async () => {
+    const build = await make({ [secrets]: '{"Greeting":"from secrets"}' }).buildLayers(api, { environment: 'Development' });
+    expect(build.layers.find((l) => l.id === 'userSecrets')?.entries).toEqual([expect.objectContaining({ key: 'Greeting', value: 'from secrets' })]);
+    expect(build.watchPaths).toEqual(expect.arrayContaining([secrets, path.join(FIXTURES, 'SharedProps', 'Directory.Build.props')]));
+  });
+});
+
 describe('DotnetProvider.describe', () => {
   it('lists profiles in source order and preselects the first profile with its environment — WebApp → Development', async () => {
     const d = await make().describe(project('WebApp'));

@@ -10,7 +10,7 @@ import { parseLaunchSettings, type LaunchProfile } from './launchSettings';
 import { listEnvironments } from './environments';
 import type { FileSystem } from '../sources/fileSystem';
 import { readFileLayers } from '../sources/fileLayers';
-import { readUserSecretsId, userSecretsPath } from './userSecrets';
+import { findUserSecretsId, userSecretsPath } from './userSecrets';
 
 /** Construction options of {@link DotnetProvider}. */
 export interface DotnetProviderOptions {
@@ -105,15 +105,19 @@ export class DotnetProvider implements ConfigProvider {
     watchPaths.push(launch.file, project.projectFile);
     diagnostics.push(...launch.diagnostics);
 
-    const csproj = await fs.readFile(project.projectFile);
-    const secretsId = csproj === undefined ? undefined : readUserSecretsId(csproj);
-    if (secretsId !== undefined) {
-      const secretsFile = userSecretsPath(secretsId, platform, osEnv, homeDir);
+    const isDevelopment = selection.environment.toLowerCase() === 'development';
+    const secrets = await findUserSecretsId(fs, project.projectFile);
+    watchPaths.push(...secrets.watchPaths);
+    if (isDevelopment) {
+      diagnostics.push(...secrets.diagnostics);
+    }
+    if (secrets.id !== undefined) {
+      const secretsFile = userSecretsPath(secrets.id, platform, osEnv, homeDir);
       watchPaths.push(secretsFile);
-      if (selection.environment.toLowerCase() === 'development') {
+      if (isDevelopment) {
         const text = await fs.readFile(secretsFile);
         if (text === undefined) {
-          diagnostics.push({ severity: 'info', message: `User secrets file for id '${secretsId}' not found at ${secretsFile}` });
+          diagnostics.push({ severity: 'info', message: `User secrets file for id '${secrets.id}' not found at ${secretsFile}` });
         } else {
           const parsed = parseJsonLayer(text, secretsFile);
           diagnostics.push(...parsed.diagnostics);
