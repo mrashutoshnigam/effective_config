@@ -17,8 +17,9 @@ export const COMPOSE_ECOSYSTEM: Ecosystem = {
   /** @inheritdoc */
   async discover() {
     const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
     const markers = await vscode.workspace.findFiles(COMPOSE_MARKER_GLOB, excludeGlob(ignored));
-    return findComposeProjects(markers.map((u) => u.fsPath), ignored);
+    return findComposeProjects(markers.map((u) => u.fsPath), ignored, roots);
   },
   /** @inheritdoc */
   createProvider(project) {

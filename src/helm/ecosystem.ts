@@ -17,8 +17,9 @@ export const HELM_ECOSYSTEM: Ecosystem = {
   /** @inheritdoc */
   async discover() {
     const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
     const markers = await vscode.workspace.findFiles(HELM_MARKER_GLOB, excludeGlob(ignored));
-    return findHelmProjects(markers.map((u) => u.fsPath), ignored);
+    return findHelmProjects(markers.map((u) => u.fsPath), ignored, roots);
   },
   /** @inheritdoc */
   createProvider(project) {

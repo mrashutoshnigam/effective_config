@@ -1,7 +1,7 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { excludeGlob } from '../discovery';
+import { excludeGlob, isIgnoredBelowRoot } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
 import { currentSettings, ignoredFolders, osEnvironment } from '../hostServices';
 import type { ProjectInfo } from '../provider';
@@ -19,7 +19,12 @@ export const IGNORED_FOLDERS: readonly string[] = ['bin', 'obj', 'node_modules']
  * @returns The discovered projects, sorted by name.
  */
 async function discoverDotnetProjects(): Promise<ProjectInfo[]> {
-  const uris = await vscode.workspace.findFiles('**/*.csproj', excludeGlob(ignoredFolders(IGNORED_FOLDERS)));
+  const ignored = ignoredFolders(IGNORED_FOLDERS);
+  const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+  // findFiles matches excludes case-sensitively on Linux, so the names are checked again here.
+  const uris = (await vscode.workspace.findFiles('**/*.csproj', excludeGlob(ignored))).filter(
+    (uri) => !isIgnoredBelowRoot(path.dirname(uri.fsPath), roots, ignored),
+  );
   const projects: ProjectInfo[] = [];
   for (const uri of uris) {
     const dir = path.dirname(uri.fsPath);

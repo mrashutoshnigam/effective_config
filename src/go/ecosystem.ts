@@ -17,8 +17,9 @@ export const GO_ECOSYSTEM: Ecosystem = {
   /** @inheritdoc */
   async discover() {
     const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
     const markers = await vscode.workspace.findFiles(GO_MARKER_GLOB, excludeGlob(ignored));
-    return findViperProjects(markers.map((u) => u.fsPath), nodeFileSystem, ignored);
+    return findViperProjects(markers.map((u) => u.fsPath), nodeFileSystem, ignored, roots);
   },
   /** @inheritdoc */
   createProvider(project) {

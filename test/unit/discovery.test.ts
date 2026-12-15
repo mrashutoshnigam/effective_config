@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyDefaultEnvironment, excludeGlob, isIncluded, resolveIgnored } from '../../src/discovery';
+import { applyDefaultEnvironment, excludeGlob, isIgnoredBelowRoot, isIncluded, resolveIgnored } from '../../src/discovery';
 import type { ProjectDescription, ProjectInfo } from '../../src/provider';
 
 /** Builds a project named after its directory. */
@@ -50,7 +50,29 @@ describe('excludeGlob', () => {
   });
 });
 
+describe('isIgnoredBelowRoot', () => {
+  /** Validates that an ancestor of the workspace named like an ignored folder does not hide the project. */
+  it('ignores segments above the workspace folder', () => {
+    expect(isIgnoredBelowRoot('/work/src/repo/api', ['/work/src/repo'], ['src'])).toBe(false);
+  });
+
+  /** Validates that a segment below the workspace folder is ignored, case-insensitively. */
+  it('ignores a folder below the workspace folder, case-insensitively', () => {
+    expect(isIgnoredBelowRoot('/ws/Legacy/api', ['/ws'], ['legacy'])).toBe(true);
+  });
+
+  /** Validates that without a workspace folder the whole path counts. */
+  it('checks the whole path when no root is given', () => {
+    expect(isIgnoredBelowRoot('/a/vendor/b', [], ['vendor'])).toBe(true);
+  });
+});
+
 describe('isIncluded', () => {
+  /** Validates that `.` (the workspace root) also admits nested projects, as the setting documents. */
+  it('admits nested projects when the glob is "."', () => {
+    expect(isIncluded('/ws/services/api', ['/ws'], ['.'])).toBe(true);
+  });
+
   const roots = ['/ws'];
 
   /** Validates that no globs means no restriction (the default). */

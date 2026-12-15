@@ -35,8 +35,9 @@ export const KUBERNETES_ECOSYSTEM: Ecosystem = {
   /** @inheritdoc */
   async discover() {
     const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
     const candidates = await vscode.workspace.findFiles(KUBERNETES_CANDIDATE_GLOB, excludeGlob(ignored), MAX_CANDIDATE_FILES);
-    return findKubernetesProjects(await smallFiles(candidates), nodeFileSystem, ignored);
+    return findKubernetesProjects(await smallFiles(candidates), nodeFileSystem, ignored, roots);
   },
   /** @inheritdoc */
   createProvider() {

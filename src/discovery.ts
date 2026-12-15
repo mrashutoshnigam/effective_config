@@ -29,6 +29,34 @@ export function hasIgnoredSegment(dir: string, ignored: readonly string[]): bool
 }
 
 /**
+ * Returns a directory relative to the deepest workspace folder containing it.
+ * @param dir Absolute directory.
+ * @param roots Absolute workspace folder paths.
+ * @returns The relative path with `/` separators, `.` for the root itself, or the full path without a leading `/` when no root contains it.
+ */
+function relativeToRoot(dir: string, roots: readonly string[]): string {
+  const nd = norm(dir);
+  const lower = nd.toLowerCase();
+  const root = roots
+    .map(norm)
+    .filter((r) => lower === r.toLowerCase() || lower.startsWith(r.toLowerCase() + '/'))
+    .sort((a, b) => b.length - a.length)[0];
+  return root === undefined ? nd.replace(/^\/+/, '') : nd.slice(root.length).replace(/^\/+/, '') || '.';
+}
+
+/**
+ * Tells whether a project directory lies inside an ignored folder, looking only below its workspace
+ * folder, so an ancestor of the workspace named like an ignored folder does not hide every project.
+ * @param dir Absolute project directory.
+ * @param roots Absolute workspace folder paths; with none, every segment of the path counts.
+ * @param ignored Ignored folder names, compared case-insensitively.
+ * @returns True when a segment below the workspace folder names an ignored folder.
+ */
+export function isIgnoredBelowRoot(dir: string, roots: readonly string[], ignored: readonly string[]): boolean {
+  return hasIgnoredSegment(roots.length === 0 ? dir : relativeToRoot(dir, roots), ignored);
+}
+
+/**
  * Builds the `findFiles` exclude glob for a list of ignored folders.
  * @param folders Folder names to skip at any depth.
  * @returns A brace glob, or undefined for an empty list (an empty `{}` glob is invalid).
@@ -50,15 +78,10 @@ export function isIncluded(dir: string, roots: readonly string[], include: reado
   if (include.length === 0) {
     return true;
   }
-  const nd = norm(dir);
-  const lower = nd.toLowerCase();
-  const root = roots
-    .map(norm)
-    .filter((r) => lower === r.toLowerCase() || lower.startsWith(r.toLowerCase() + '/'))
-    .sort((a, b) => b.length - a.length)[0];
-  const rel = root === undefined ? nd.replace(/^\/+/, '') : nd.slice(root.length).replace(/^\/+/, '') || '.';
+  const rel = relativeToRoot(dir, roots);
   const segments = rel === '.' ? ['.'] : rel.split('/');
-  const prefixes = segments.map((_, i) => segments.slice(0, i + 1).join('/'));
+  // The workspace root is an ancestor of every project, so `.` admits nested projects too.
+  const prefixes = ['.', ...(rel === '.' ? [] : segments.map((_, i) => segments.slice(0, i + 1).join('/')))];
   const matchers = include.map((g) => globToRegExp(norm(g.trim()) || '.'));
   return prefixes.some((prefix) => matchers.some((m) => m.test(prefix)));
 }

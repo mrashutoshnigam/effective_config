@@ -16,8 +16,9 @@ export const RAILS_ECOSYSTEM: Ecosystem = {
   /** @inheritdoc */
   async discover() {
     const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
     const markers = await vscode.workspace.findFiles(RAILS_MARKER_GLOB, excludeGlob(ignored));
-    return findRailsProjects(markers.map((u) => u.fsPath), ignored);
+    return findRailsProjects(markers.map((u) => u.fsPath), ignored, roots);
   },
   /** @inheritdoc */
   createProvider() {

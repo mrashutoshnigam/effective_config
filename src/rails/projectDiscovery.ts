@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import type { ProjectInfo } from '../provider';
-import { hasIgnoredSegment } from '../discovery';
+import { isIgnoredBelowRoot } from '../discovery';
 
 /** Kind of a Rails project. */
 export const RAILS_KIND = 'rails';
@@ -21,26 +21,28 @@ export const RAILS_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.
  * @param ignored Ignored folder names.
+ * @param roots Workspace folders; only segments below them count (the whole path when empty).
  * @returns True when one of its segments is in the ignored list.
  */
-function isIgnored(dir: string, ignored: readonly string[]): boolean {
-  return hasIgnoredSegment(dir, ignored);
+function isIgnored(dir: string, ignored: readonly string[], roots: readonly string[]): boolean {
+  return isIgnoredBelowRoot(dir, roots, ignored);
 }
 
 /**
  * Finds Rails projects: one per folder holding `config/application.rb`, outside {@link IGNORED_FOLDERS}.
  * @param markerPaths Absolute paths of the `config/application.rb` files found in the workspace.
  * @param ignored Folder names to skip; defaults to the ecosystem's own list.
+ * @param roots Absolute workspace folders; ignored names are matched only below them.
  * @returns Projects of {@link RAILS_KIND} rooted at the parent of `config`, identified by the marker, sorted by name.
  */
-export function findRailsProjects(markerPaths: string[], ignored: readonly string[] = IGNORED_FOLDERS): ProjectInfo[] {
+export function findRailsProjects(markerPaths: string[], ignored: readonly string[] = IGNORED_FOLDERS, roots: readonly string[] = []): ProjectInfo[] {
   return markerPaths
     .filter((marker) => path.basename(marker) === 'application.rb' && path.basename(path.dirname(marker)) === 'config')
     .map((projectFile): ProjectInfo => {
       const dir = path.dirname(path.dirname(projectFile));
       return { id: projectFile, name: path.basename(dir), dir, projectFile, kind: RAILS_KIND };
     })
-    .filter((p) => !isIgnored(p.dir, ignored))
+    .filter((p) => !isIgnored(p.dir, ignored, roots))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

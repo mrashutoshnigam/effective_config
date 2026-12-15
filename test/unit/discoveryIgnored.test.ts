@@ -67,4 +67,18 @@ describe('custom ignored folders in the project finders', () => {
     const markers = ['/ws/build/a/pom.xml', '/ws/gen/b/pom.xml'];
     expect((await findSpringProjects(markers, ['/ws'], fs, ['gen'])).map((p) => p.dir)).toEqual(['/ws/build/a']);
   });
+
+  /** Validates that a workspace opened below a folder named like an ignored one still finds its projects. */
+  it('go: an ancestor of the workspace named like an ignored folder does not hide projects', async () => {
+    const fs = memoryFs({ '/work/src/repo/go.mod': VIPER_MOD });
+    const markers = ['/work/src/repo/go.mod'];
+    expect(await findViperProjects(markers, fs, ['src'])).toEqual([]);
+    expect((await findViperProjects(markers, fs, ['src'], ['/work/src/repo'])).map((p) => p.name)).toEqual(['repo']);
+  });
+
+  /** Validates the same for a synchronous finder (Compose shares the check with Rails, Laravel, Rust, Helm and Kubernetes). */
+  it('compose: only folders below the workspace count', () => {
+    const markers = ['/work/src/repo/compose.yaml', '/work/src/repo/src/compose.yaml'];
+    expect(findComposeProjects(markers, ['src'], ['/work/src/repo']).map((p) => p.dir)).toEqual(['/work/src/repo']);
+  });
 });
