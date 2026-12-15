@@ -216,6 +216,11 @@ describe('mergeLayers', () => {
   });
 
   /** Validates that the allowlist also beats value-shape masking. */
+  it('a value shape in an overridden layer masks the whole entry', () => {
+    const r = mergeLayers([L('a', { Id: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b' }), L('b', { Id: 'x' })], [], { shapes: ['highEntropy'] });
+    expect(r[0].sensitive).toBe(true);
+  });
+
   it('unmask pattern beats a value-shape mask', () => {
     const r = mergeLayers([L('a', { Token: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b' })], [], { shapes: ['highEntropy'], unmask: ['Token'] });
     expect(r[0].sensitive).toBe(false);

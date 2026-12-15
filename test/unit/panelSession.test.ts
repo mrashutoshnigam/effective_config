@@ -340,3 +340,24 @@ describe('PanelSession default environment', () => {
     expect(provider.built[0].environment).toBe('Production');
   });
 });
+
+describe('PanelSession — project switch during a render', () => {
+  /**
+   * Mask patterns depend on the project, so a render must use one project throughout. Expected: a switch to a Node
+   * project while the Python layers load does not drop the Python patterns from the Python result.
+   */
+  it('masks with the patterns of the project being rendered', async () => {
+    const projects = [project('py', 'python'), project('js', 'node')];
+    let s: PanelSession;
+    const provider = new FakeProvider([layer('l', [['Dsn', 'secret']])]);
+    const build = provider.buildLayers.bind(provider);
+    provider.buildLayers = async (p, selection) => {
+      await s.select({ type: 'select', projectId: 'js' }, () => false);
+      return build(p, selection);
+    };
+    s = new PanelSession(projects[0], projects, { createProvider: () => provider, maskPatterns: (p) => (p.kind === 'python' ? ['Dsn'] : []) });
+    const r = await s.render();
+    expect(r.state.projectId).toBe('py');
+    expect(find(r.state.root, 'Dsn')?.masked).toBe(true);
+  });
+});

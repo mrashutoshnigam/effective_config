@@ -2,11 +2,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
+import { withCustomLayers } from '../customLayers/customLayers';
 import { createProvider, projectTag } from '../ecosystem';
 import { ECOSYSTEMS } from '../hostEcosystems';
-import { currentSettings } from '../hostServices';
+import { currentSettings, settingsSource } from '../hostServices';
 import type { ProjectInfo } from '../provider';
 import { maskPatternsFor } from '../settings';
+import { nodeFileSystem } from '../sources/fileSystem';
 import { isWebviewMessage, type HostMessage, type ViewState, type WebviewMessage } from './messages';
 import { PanelSession } from './session';
 import { watchTargetKey, watchTargetsFor, type WatchTarget } from './watchTargets';
@@ -61,12 +63,17 @@ export class ConfigPanel {
     projects: ProjectInfo[],
   ) {
     this.session = new PanelSession(project, projects, {
-      createProvider: (p) => createProvider(ECOSYSTEMS, p),
       maskPatterns: (p) => maskPatternsFor(currentSettings(), p.kind),
       maskOptions: () => {
         const s = currentSettings();
         return { unmask: s.unmaskPatterns, shapes: s.maskValueShapes };
       },
+      createProvider: (p) =>
+        withCustomLayers(createProvider(ECOSYSTEMS, p), {
+          fs: nodeFileSystem,
+          setting: (project) => settingsSource(vscode.Uri.file(project.dir)).get<unknown>('layers.custom'),
+          workspaceFolder: (project) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(project.dir))?.uri.fsPath,
+        }),
       tag: (p) => projectTag(ECOSYSTEMS, p),
       defaultEnvironments: () => {
         const s = currentSettings();

@@ -40,14 +40,44 @@ export function listComposeEnvFiles(fileNames: string[]): string[] {
 }
 
 /**
+ * For each variable of the project env file, by lower-cased name, the variables its value was expanded from,
+ * directly or through others. Those variables are not shown, so the merge cannot follow them itself.
+ */
+export type ExpandedFrom = ReadonlyMap<string, readonly string[]>;
+
+/**
+ * Adds to a list of variables the ones their values were expanded from.
+ * @param names Variables read.
+ * @param expandedFrom What the project env file's variables were expanded from.
+ * @returns The names without duplicates.
+ */
+function withSources(names: readonly string[], expandedFrom: ExpandedFrom): string[] {
+  return [...new Set(names.flatMap((name) => [name, ...(expandedFrom.get(name.toLowerCase()) ?? [])]))];
+}
+
+/**
  * Builds the layer entry of an interpolated value.
  * @param key Variable name.
- * @param result Interpolation of its value.
+ * @param result The value and the variables read for it.
  * @param location Where the value is written.
+ * @param expandedFrom What the project env file's variables were expanded from.
  * @returns The entry, naming the variables read so a value built from a secret stays masked.
  */
-export function interpolatedEntry(key: string, result: InterpolationResult, location: SourceLocation | undefined): LayerEntry {
-  return { key, value: result.value, location, ...(result.references.length > 0 ? { references: result.references } : {}) };
+export function interpolatedEntry(key: string, result: Pick<InterpolationResult, 'value' | 'references'>, location: SourceLocation | undefined, expandedFrom: ExpandedFrom): LayerEntry {
+  const references = withSources(result.references, expandedFrom);
+  return { key, value: result.value, location, ...(references.length > 0 ? { references } : {}) };
+}
+
+/**
+ * Builds the entry of a value-less variable, which takes the scope's value under its own name.
+ * @param key Variable name.
+ * @param value The scope's value.
+ * @param location Where the variable is written.
+ * @param expandedFrom What the project env file's variables were expanded from.
+ * @returns The entry; its own name is no reference, as masking already matches it.
+ */
+export function inheritedEntry(key: string, value: string, location: SourceLocation | undefined, expandedFrom: ExpandedFrom): LayerEntry {
+  return interpolatedEntry(key, { value, references: [...(expandedFrom.get(key.toLowerCase()) ?? [])] }, location, expandedFrom);
 }
 
 /** An env file read the way Compose reads it. */
@@ -70,9 +100,10 @@ export interface ComposeEnvFile {
  * @param filePath Absolute path of the file.
  * @param scope Variables that win over the parsed lines.
  * @param parsed Values of earlier lines; each line's value is written into it, latest wins.
+ * @param expandedFrom What the project env file's variables were expanded from.
  * @returns The entries and diagnostics. Unset references give no diagnostics.
  */
-export function readComposeEnvFile(text: string, filePath: string, scope: (name: string) => string | undefined, parsed: VarMap = new VarMap()): ComposeEnvFile {
+export function readComposeEnvFile(text: string, filePath: string, scope: (name: string) => string | undefined, parsed: VarMap, expandedFrom: ExpandedFrom): ComposeEnvFile {
   const dotenv = parseDotenv(text, filePath, { bareKeys: true });
   const diagnostics = [...dotenv.diagnostics];
   const entries: LayerEntry[] = [];
@@ -81,8 +112,7 @@ export function readComposeEnvFile(text: string, filePath: string, scope: (name:
       const value = scope(entry.name);
       if (value !== undefined) {
         parsed.set(entry.name, value);
-        // No reference: the value is read under the entry's own name, which masking already matches.
-        entries.push({ key: entry.name, value, location: entry.location });
+        entries.push(inheritedEntry(entry.name, value, entry.location, expandedFrom));
       }
       continue;
     }
@@ -91,7 +121,7 @@ export function readComposeEnvFile(text: string, filePath: string, scope: (name:
       : { value: entry.value, references: [], unset: [], errors: [] };
     parsed.set(entry.name, result.value);
     diagnostics.push(...result.errors.map((message): Diagnostic => ({ severity: 'error', message, location: entry.location })));
-    entries.push(interpolatedEntry(entry.name, result, entry.location));
+    entries.push(interpolatedEntry(entry.name, result, entry.location, expandedFrom));
   }
   return { entries, diagnostics };
 }
@@ -100,6 +130,8 @@ export function readComposeEnvFile(text: string, filePath: string, scope: (name:
 export interface ComposeScope {
   /** Variables in scope, OS over env file. */
   vars: VarMap;
+  /** What the env file's variables were expanded from; without those the OS environment overrides. */
+  expandedFrom: ExpandedFrom;
   /** Absolute path of the env file. */
   envFilePath: string;
   /** True when the env file exists. */
@@ -122,6 +154,7 @@ export async function readComposeScope(fs: FileSystem, projectDir: string, envFi
   const envFilePath = path.join(projectDir, envFile);
   const os = VarMap.from(osEnv);
   const vars = new VarMap();
+  const expandedFrom = new Map<string, string[]>();
   const diagnostics: Diagnostic[] = [];
   const text = await fs.readFile(envFilePath);
   if (text === undefined) {
@@ -129,10 +162,15 @@ export async function readComposeScope(fs: FileSystem, projectDir: string, envFi
       diagnostics.push({ severity: 'warning', message: `env file not found: ${envFile}` });
     }
   } else {
-    diagnostics.push(...readComposeEnvFile(text, envFilePath, (name) => os.get(name), vars).diagnostics);
+    const file = readComposeEnvFile(text, envFilePath, (name) => os.get(name), vars, expandedFrom);
+    diagnostics.push(...file.diagnostics);
+    // In source order, so a reference to an earlier line finds what that line was expanded from.
+    for (const { key, references = [] } of file.entries.filter((e) => os.get(e.key) === undefined)) {
+      expandedFrom.set(key.toLowerCase(), withSources(references, expandedFrom));
+    }
   }
   vars.merge(os);
-  return { vars, envFilePath, envFileFound: text !== undefined, diagnostics };
+  return { vars, expandedFrom, envFilePath, envFileFound: text !== undefined, diagnostics };
 }
 
 /** Compose files to load and the directory they are relative to. */

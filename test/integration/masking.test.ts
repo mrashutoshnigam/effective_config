@@ -51,7 +51,7 @@ async function openPyApp(api: ExtensionApi): Promise<ViewState> {
 /**
  * Validates the masking settings end to end in the real extension host. Expected: a JWT under a harmless key
  * shows by default, is masked (value null) under `maskValueShapes: ["jwt"]`, shows again when its key is in
- * `unmaskPatterns`; `maskPatternsByEcosystem.python` masks a Python key and leaves the same key alone for .NET.
+ * `unmaskPatterns`; `maskPatternsByEcosystem.python` masks a Python key.
  */
 describe('Masking settings (integration)', () => {
   let api: ExtensionApi;
