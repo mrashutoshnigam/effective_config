@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { resolveIgnored } from './discovery';
 import { readSettings, type Settings, type SettingsSource } from './settings';
 
 /** Returns a copy of `process.env` without undefined values. */
@@ -27,4 +28,13 @@ export function settingsSource(scope?: vscode.Uri): SettingsSource {
 /** Reads the current extension settings with defaults applied. */
 export function currentSettings(): Settings {
   return readSettings(settingsSource());
+}
+
+/**
+ * Resolves the folders skipped during project discovery.
+ * @param defaults The ecosystem's own default list, used when `effectiveConfig.discovery.ignoredFolders` is empty.
+ * @returns The configured list when set, else the defaults.
+ */
+export function ignoredFolders(defaults: readonly string[]): readonly string[] {
+  return resolveIgnored(currentSettings().discovery.ignoredFolders, defaults);
 }

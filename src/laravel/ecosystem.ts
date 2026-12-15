@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
+import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { osEnvironment } from '../hostServices';
+import { ignoredFolders, osEnvironment } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { LaravelProvider } from './laravelProvider';
-import { findLaravelProjects, LARAVEL_EXCLUDE_GLOB, LARAVEL_KIND, LARAVEL_MARKER_GLOB, ownsLaravelFileName } from './projectDiscovery';
+import { findLaravelProjects, LARAVEL_EXCLUDE_GLOB, LARAVEL_KIND, LARAVEL_MARKER_GLOB, ownsLaravelFileName, IGNORED_FOLDERS } from './projectDiscovery';
 
 /**
  * The Laravel ecosystem: the environment a Laravel application loads from its env file and the OS.
@@ -14,8 +15,9 @@ export const LARAVEL_ECOSYSTEM: Ecosystem = {
   tag: '[Laravel]',
   /** @inheritdoc */
   async discover() {
-    const markers = await vscode.workspace.findFiles(LARAVEL_MARKER_GLOB, LARAVEL_EXCLUDE_GLOB);
-    return findLaravelProjects(markers.map((u) => u.fsPath));
+    const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const markers = await vscode.workspace.findFiles(LARAVEL_MARKER_GLOB, excludeGlob(ignored));
+    return findLaravelProjects(markers.map((u) => u.fsPath), ignored);
   },
   /** @inheritdoc */
   createProvider() {

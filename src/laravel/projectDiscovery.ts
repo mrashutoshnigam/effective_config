@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import type { ProjectInfo } from '../provider';
+import { hasIgnoredSegment } from '../discovery';
 
 /** Kind of a Laravel project. */
 export const LARAVEL_KIND = 'laravel';
@@ -22,20 +23,22 @@ export const LARAVEL_EXCLUDE_GLOB = `**/{${IGNORED_FOLDERS.join(',')}}/**`;
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.
- * @returns True when one of its segments is in {@link IGNORED_FOLDERS}.
+ * @param ignored Ignored folder names.
+ * @returns True when one of its segments is in the ignored list.
  */
-function isIgnored(dir: string): boolean {
-  return dir.split(/[\\/]/).some((segment) => IGNORED_FOLDERS.includes(segment.toLowerCase()));
+function isIgnored(dir: string, ignored: readonly string[]): boolean {
+  return hasIgnoredSegment(dir, ignored);
 }
 
 /**
  * Finds Laravel projects: one per folder holding `artisan`, outside {@link IGNORED_FOLDERS}.
  * @param markerPaths Absolute paths of the `artisan` files found in the workspace.
+ * @param ignored Folder names to skip; defaults to the ecosystem's own list.
  * @returns Projects of {@link LARAVEL_KIND}, identified by their `artisan` file, sorted by name.
  */
-export function findLaravelProjects(markerPaths: string[]): ProjectInfo[] {
+export function findLaravelProjects(markerPaths: string[], ignored: readonly string[] = IGNORED_FOLDERS): ProjectInfo[] {
   return markerPaths
-    .filter((marker) => path.basename(marker) === ARTISAN_FILE && !isIgnored(path.dirname(marker)))
+    .filter((marker) => path.basename(marker) === ARTISAN_FILE && !isIgnored(path.dirname(marker), ignored))
     .map((projectFile): ProjectInfo => {
       const dir = path.dirname(projectFile);
       return { id: projectFile, name: path.basename(dir), dir, projectFile, kind: LARAVEL_KIND };

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
+import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { osEnvironment, settingsSource } from '../hostServices';
+import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { NodeProvider } from './nodeProvider';
 import { IGNORED_FOLDERS, NODE_KIND, NODE_MARKER, findNodeProjects } from './projectDiscovery';
@@ -16,9 +17,10 @@ export const NODE_ECOSYSTEM: Ecosystem = {
   tag: '[Node]',
   /** @inheritdoc */
   async discover() {
-    const markers = await vscode.workspace.findFiles(`**/${NODE_MARKER}`, `**/{${IGNORED_FOLDERS.join(',')}}/**`);
+    const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const markers = await vscode.workspace.findFiles(`**/${NODE_MARKER}`, excludeGlob(ignored));
     const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-    return findNodeProjects(markers.map((u) => u.fsPath), roots, nodeFileSystem);
+    return findNodeProjects(markers.map((u) => u.fsPath), roots, nodeFileSystem, ignored);
   },
   /** @inheritdoc */
   createProvider() {

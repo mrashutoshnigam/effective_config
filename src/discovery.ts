@@ -18,6 +18,17 @@ export function resolveIgnored(configured: readonly string[], defaults: readonly
 }
 
 /**
+ * Tells whether any segment of a path is an ignored folder.
+ * @param dir Directory path with `/` or `\\` separators (workspace-relative or absolute).
+ * @param ignored Ignored folder names, compared case-insensitively.
+ * @returns True when a segment names an ignored folder.
+ */
+export function hasIgnoredSegment(dir: string, ignored: readonly string[]): boolean {
+  const names = new Set(ignored.map((f) => f.toLowerCase()));
+  return dir.split(/[\\/]/).some((segment) => names.has(segment.toLowerCase()));
+}
+
+/**
  * Builds the `findFiles` exclude glob for a list of ignored folders.
  * @param folders Folder names to skip at any depth.
  * @returns A brace glob, or undefined for an empty list (an empty `{}` glob is invalid).

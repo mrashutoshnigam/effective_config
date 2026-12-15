@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
+import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { currentSettings, osEnvironment } from '../hostServices';
+import { ignoredFolders, currentSettings, osEnvironment } from '../hostServices';
 import { pythonExcludeGlob, pythonMarkerGlob } from '../settings';
 import { nodeFileSystem } from '../sources/fileSystem';
-import { PYTHON_KIND, dropFallbackInClaimedRoots, findPythonProjects } from './projectDiscovery';
+import { PYTHON_KIND, dropFallbackInClaimedRoots, findPythonProjects, IGNORED_FOLDERS } from './projectDiscovery';
 import { PythonProvider } from './pythonProvider';
 
 /** Matches `.env` and `.env.*` file names (case-insensitive). */
@@ -18,9 +19,10 @@ export const PYTHON_ECOSYSTEM: Ecosystem = {
   tag: '[Python]',
   /** @inheritdoc */
   async discover(found) {
-    const markers = await vscode.workspace.findFiles(pythonMarkerGlob(), pythonExcludeGlob());
+    const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const markers = await vscode.workspace.findFiles(pythonMarkerGlob(), excludeGlob(ignored));
     const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-    const python = await findPythonProjects(markers.map((u) => u.fsPath), roots, nodeFileSystem);
+    const python = await findPythonProjects(markers.map((u) => u.fsPath), roots, nodeFileSystem, ignored);
     return dropFallbackInClaimedRoots(python, found, roots);
   },
   /** @inheritdoc */

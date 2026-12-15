@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import type { ProjectInfo } from '../provider';
 import type { FileSystem } from '../sources/fileSystem';
+import { hasIgnoredSegment } from '../discovery';
 
 /** Kind of a Go project using Viper. */
 export const GO_KIND = 'go';
@@ -23,20 +24,22 @@ const VIPER_MODULE = /\bgithub\.com\/spf13\/viper\b/;
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.
- * @returns True when one of its segments is in {@link IGNORED_FOLDERS}.
+ * @param ignored Ignored folder names.
+ * @returns True when one of its segments is in the ignored list.
  */
-function isIgnored(dir: string): boolean {
-  return dir.split(/[\\/]/).some((segment) => IGNORED_FOLDERS.includes(segment.toLowerCase()));
+function isIgnored(dir: string, ignored: readonly string[]): boolean {
+  return hasIgnoredSegment(dir, ignored);
 }
 
 /**
  * Finds Go modules that use Viper: one project per `go.mod` requiring `github.com/spf13/viper`.
  * @param markerPaths Absolute paths of the `go.mod` files found in the workspace.
  * @param fs File system to read them with.
+ * @param ignored Folder names to skip; defaults to the ecosystem's own list.
  * @returns Projects of {@link GO_KIND}, identified by their `go.mod`, sorted by name.
  */
-export async function findViperProjects(markerPaths: string[], fs: FileSystem): Promise<ProjectInfo[]> {
-  const candidates = markerPaths.filter((p) => path.basename(p) === 'go.mod' && !isIgnored(path.dirname(p)));
+export async function findViperProjects(markerPaths: string[], fs: FileSystem, ignored: readonly string[] = IGNORED_FOLDERS): Promise<ProjectInfo[]> {
+  const candidates = markerPaths.filter((p) => path.basename(p) === 'go.mod' && !isIgnored(path.dirname(p), ignored));
   const texts = await Promise.all(candidates.map((p) => fs.readFile(p)));
   return candidates
     .filter((_, i) => VIPER_MODULE.test(texts[i] ?? ''))

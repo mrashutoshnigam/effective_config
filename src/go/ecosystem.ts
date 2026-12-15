@@ -1,8 +1,9 @@
 import * as vscode from 'vscode';
+import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { osEnvironment, settingsSource } from '../hostServices';
+import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
-import { findViperProjects, GO_EXCLUDE_GLOB, GO_KIND, GO_MARKER_GLOB, ownsGoFileName } from './projectDiscovery';
+import { findViperProjects, GO_EXCLUDE_GLOB, GO_KIND, GO_MARKER_GLOB, ownsGoFileName, IGNORED_FOLDERS } from './projectDiscovery';
 import { readViperSettings } from './settings';
 import { ViperProvider } from './viperProvider';
 
@@ -15,8 +16,9 @@ export const GO_ECOSYSTEM: Ecosystem = {
   tag: '[Go]',
   /** @inheritdoc */
   async discover() {
-    const markers = await vscode.workspace.findFiles(GO_MARKER_GLOB, GO_EXCLUDE_GLOB);
-    return findViperProjects(markers.map((u) => u.fsPath), nodeFileSystem);
+    const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const markers = await vscode.workspace.findFiles(GO_MARKER_GLOB, excludeGlob(ignored));
+    return findViperProjects(markers.map((u) => u.fsPath), nodeFileSystem, ignored);
   },
   /** @inheritdoc */
   createProvider(project) {

@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import type { ProjectInfo } from '../provider';
 import { OVERRIDE_COMPOSE_FILES, PRIMARY_COMPOSE_FILES } from './composeFiles';
+import { hasIgnoredSegment } from '../discovery';
 
 /** Kind of a Compose project. */
 export const COMPOSE_KIND = 'compose';
@@ -26,24 +27,26 @@ function primaryRank(fileName: string): number {
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.
- * @returns True when one of its segments is in {@link IGNORED_FOLDERS}.
+ * @param ignored Ignored folder names.
+ * @returns True when one of its segments is in the ignored list.
  */
-function isIgnored(dir: string): boolean {
-  return dir.split(/[\\/]/).some((segment) => IGNORED_FOLDERS.includes(segment.toLowerCase()));
+function isIgnored(dir: string, ignored: readonly string[]): boolean {
+  return hasIgnoredSegment(dir, ignored);
 }
 
 /**
  * Finds Compose projects: one per directory holding a primary compose file, outside {@link IGNORED_FOLDERS}.
  * @param markerPaths Absolute paths of the primary compose files found in the workspace.
+ * @param ignored Folder names to skip; defaults to the ecosystem's own list.
  * @returns Projects of {@link COMPOSE_KIND}, identified by the directory's first primary file in
  * Compose's lookup order and named after the directory, sorted by name.
  */
-export function findComposeProjects(markerPaths: string[]): ProjectInfo[] {
+export function findComposeProjects(markerPaths: string[], ignored: readonly string[] = IGNORED_FOLDERS): ProjectInfo[] {
   const byDir = new Map<string, string>();
   for (const marker of markerPaths) {
     const dir = path.dirname(marker);
     const rank = primaryRank(path.basename(marker));
-    if (rank < 0 || isIgnored(dir)) {
+    if (rank < 0 || isIgnored(dir, ignored)) {
       continue;
     }
     const current = byDir.get(dir);

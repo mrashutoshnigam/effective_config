@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import type { ProjectInfo } from '../provider';
 import type { FileSystem } from '../sources/fileSystem';
 import { WORKLOAD_POD_SPECS } from './manifests';
+import { hasIgnoredSegment } from '../discovery';
 
 /** Kind of a Kubernetes manifest project. */
 export const KUBERNETES_KIND = 'kubernetes';
@@ -47,21 +48,23 @@ export function isTemplated(text: string): boolean {
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.
- * @returns True when one of its segments is in {@link IGNORED_FOLDERS}.
+ * @param ignored Ignored folder names.
+ * @returns True when one of its segments is in the ignored list.
  */
-function isIgnored(dir: string): boolean {
-  return dir.split(/[\\/]/).some((segment) => IGNORED_FOLDERS.includes(segment.toLowerCase()));
+function isIgnored(dir: string, ignored: readonly string[]): boolean {
+  return hasIgnoredSegment(dir, ignored);
 }
 
 /**
  * Finds Kubernetes projects: one per folder holding a static workload manifest.
  * @param candidatePaths Absolute paths of YAML files found in the workspace.
  * @param fs File system to read them with.
+ * @param ignored Folder names to skip; defaults to the ecosystem's own list.
  * @returns Projects of {@link KUBERNETES_KIND}, identified by the folder's first workload manifest by
  * name and named after the folder, sorted by name. Files above {@link MAX_MANIFEST_CHARS} are skipped.
  */
-export async function findKubernetesProjects(candidatePaths: string[], fs: FileSystem): Promise<ProjectInfo[]> {
-  const candidates = candidatePaths.filter((p) => !isIgnored(path.dirname(p)));
+export async function findKubernetesProjects(candidatePaths: string[], fs: FileSystem, ignored: readonly string[] = IGNORED_FOLDERS): Promise<ProjectInfo[]> {
+  const candidates = candidatePaths.filter((p) => !isIgnored(path.dirname(p), ignored));
   const texts = await Promise.all(candidates.map((p) => fs.readFile(p)));
   const byDir = new Map<string, string>();
   candidates.forEach((file, i) => {

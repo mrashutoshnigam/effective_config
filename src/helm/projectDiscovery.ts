@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import type { ProjectInfo } from '../provider';
+import { hasIgnoredSegment } from '../discovery';
 
 /** Kind of a Helm chart project. */
 export const HELM_KIND = 'helm';
@@ -25,21 +26,23 @@ const OVERLAY_NAME = /^values[-.].+\.ya?ml$/i;
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.
- * @returns True when one of its segments is in {@link IGNORED_FOLDERS}.
+ * @param ignored Ignored folder names.
+ * @returns True when one of its segments is in the ignored list.
  */
-function isIgnored(dir: string): boolean {
-  return dir.split(/[\\/]/).some((segment) => IGNORED_FOLDERS.includes(segment.toLowerCase()));
+function isIgnored(dir: string, ignored: readonly string[]): boolean {
+  return hasIgnoredSegment(dir, ignored);
 }
 
 /**
  * Finds Helm chart projects: one per folder holding `Chart.yaml`, outside {@link IGNORED_FOLDERS}.
  * Vendored subcharts under `charts/` are projects of their own.
  * @param markerPaths Absolute paths of the `Chart.yaml` files found in the workspace.
+ * @param ignored Folder names to skip; defaults to the ecosystem's own list.
  * @returns Projects of {@link HELM_KIND}, identified by their `Chart.yaml`, named after the folder, sorted by name.
  */
-export function findHelmProjects(markerPaths: string[]): ProjectInfo[] {
+export function findHelmProjects(markerPaths: string[], ignored: readonly string[] = IGNORED_FOLDERS): ProjectInfo[] {
   return markerPaths
-    .filter((marker) => path.basename(marker) === CHART_FILE && !isIgnored(path.dirname(marker)))
+    .filter((marker) => path.basename(marker) === CHART_FILE && !isIgnored(path.dirname(marker), ignored))
     .map((projectFile): ProjectInfo => {
       const dir = path.dirname(projectFile);
       return { id: projectFile, name: path.basename(dir), dir, projectFile, kind: HELM_KIND };
