@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
+import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { osEnvironment, settingsSource } from '../hostServices';
+import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { ConfigRsProvider } from './configRsProvider';
-import { findConfigRsProjects, ownsRustFileName, RUST_EXCLUDE_GLOB, RUST_KIND, RUST_MARKER_GLOB } from './projectDiscovery';
+import { findConfigRsProjects, ownsRustFileName, RUST_KIND, RUST_MARKER_GLOB, IGNORED_FOLDERS } from './projectDiscovery';
 import { readConfigRsSettings } from './settings';
 
 /**
@@ -15,8 +16,10 @@ export const RUST_ECOSYSTEM: Ecosystem = {
   tag: '[Rust]',
   /** @inheritdoc */
   async discover() {
-    const markers = await vscode.workspace.findFiles(RUST_MARKER_GLOB, RUST_EXCLUDE_GLOB);
-    return findConfigRsProjects(markers.map((u) => u.fsPath), nodeFileSystem);
+    const ignored = ignoredFolders(IGNORED_FOLDERS);
+    const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+    const markers = await vscode.workspace.findFiles(RUST_MARKER_GLOB, excludeGlob(ignored));
+    return findConfigRsProjects(markers.map((u) => u.fsPath), nodeFileSystem, ignored, roots);
   },
   /** @inheritdoc */
   createProvider(project) {

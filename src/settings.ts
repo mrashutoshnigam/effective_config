@@ -1,7 +1,7 @@
 import { DEFAULT_JSON_LAYERS } from './dotnet/environments';
 import { MASK_SHAPES, type MaskShape } from './engine/valueShape';
 import { DEFAULT_ENV_FILES, DEFAULT_ENV_NAME_VARIABLES } from './python/environments';
-import { IGNORED_FOLDERS, PYTHON_MARKERS } from './python/projectDiscovery';
+import { PYTHON_MARKERS } from './python/projectDiscovery';
 
 /** Reads values of the `effectiveConfig` settings section by key relative to that section. */
 export interface SettingsSource {
@@ -23,6 +23,17 @@ export interface Settings {
   maskPatternsByEcosystem: Record<string, string[]>;
   /** Value shapes that mask a value under any key; empty by default. */
   maskValueShapes: MaskShape[];
+  /** Project discovery controls. */
+  discovery: {
+    /** Folder names skipped when looking for projects; empty keeps each ecosystem's own default list. */
+    ignoredFolders: string[];
+    /** Globs over workspace-relative project directories; empty includes every project. */
+    include: string[];
+  };
+  /** Environment preselected for every project that offers it; empty keeps each provider's own default. */
+  defaultEnvironment: string;
+  /** Environment preselected per project name; beats {@link Settings.defaultEnvironment}. */
+  defaultEnvironmentByProject: Record<string, string>;
   /** .NET specific settings. */
   dotnet: {
     /** JSON layer patterns, lowest priority first; `{env}` is the environment placeholder. */
@@ -52,6 +63,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   unmaskPatterns: [],
   maskPatternsByEcosystem: {},
   maskValueShapes: [],
+  discovery: { ignoredFolders: [], include: [] },
+  defaultEnvironment: '',
+  defaultEnvironmentByProject: {},
   dotnet: { jsonLayers: [...DEFAULT_JSON_LAYERS] },
   python: {
     envFiles: [...DEFAULT_ENV_FILES],
@@ -72,6 +86,20 @@ function stringList(source: SettingsSource, key: string, fallback: readonly stri
 function primitive<T extends string | boolean>(source: SettingsSource, key: string, fallback: T): T {
   const value = source.get<unknown>(key);
   return typeof value === typeof fallback ? (value as T) : fallback;
+}
+
+/** Reads a map of strings by name, dropping entries whose value is not a string. */
+function stringMap(source: SettingsSource, key: string): Record<string, string> {
+  const value = source.get<unknown>(key);
+  const result: Record<string, string> = {};
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    for (const [name, v] of Object.entries(value)) {
+      if (typeof v === 'string') {
+        result[name] = v;
+      }
+    }
+  }
+  return result;
 }
 
 /** Reads a map of string lists by name, dropping values that are not lists and list items that are not strings. */
@@ -116,6 +144,12 @@ export function readSettings(source: SettingsSource): Settings {
     unmaskPatterns: stringList(source, 'unmaskPatterns', d.unmaskPatterns),
     maskPatternsByEcosystem: listMap(source, 'maskPatternsByEcosystem'),
     maskValueShapes: shapeList(source, 'maskValueShapes'),
+    discovery: {
+      ignoredFolders: stringList(source, 'discovery.ignoredFolders', d.discovery.ignoredFolders),
+      include: stringList(source, 'discovery.include', d.discovery.include),
+    },
+    defaultEnvironment: primitive(source, 'defaultEnvironment', d.defaultEnvironment),
+    defaultEnvironmentByProject: stringMap(source, 'defaultEnvironmentByProject'),
     dotnet: { jsonLayers: stringList(source, 'dotnet.jsonLayers', d.dotnet.jsonLayers) },
     python: {
       envFiles: stringList(source, 'python.envFiles', d.python.envFiles),
@@ -130,9 +164,4 @@ export function readSettings(source: SettingsSource): Settings {
 /** Glob of files marking a Python project. */
 export function pythonMarkerGlob(): string {
   return `**/{${PYTHON_MARKERS.join(',')}}`;
-}
-
-/** Glob of folders ignored when looking for Python project markers. */
-export function pythonExcludeGlob(): string {
-  return `**/{${IGNORED_FOLDERS.join(',')}}/**`;
 }

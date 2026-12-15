@@ -75,6 +75,10 @@ export class ConfigPanel {
           workspaceFolder: (project) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(project.dir))?.uri.fsPath,
         }),
       tag: (p) => projectTag(ECOSYSTEMS, p),
+      defaultEnvironments: () => {
+        const s = currentSettings();
+        return { global: s.defaultEnvironment, perProject: s.defaultEnvironmentByProject };
+      },
     });
     const distUri = vscode.Uri.joinPath(context.extensionUri, 'dist');
     this.panel = vscode.window.createWebviewPanel(

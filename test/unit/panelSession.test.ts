@@ -295,6 +295,52 @@ describe('PanelSession mask rules', () => {
   });
 });
 
+describe('PanelSession default environment', () => {
+  /**
+   * Validates the configured default environment: the first render preselects it (keeping the provider's
+   * default profile) when the project offers it. Expected: build called with `web` + `Development`.
+   */
+  it('preselects the configured environment on first render', async () => {
+    const provider = new FakeProvider([layer('l', [['A', '1']])]);
+    const s = new PanelSession(project('a'), [project('a')], {
+      createProvider: () => provider,
+      maskPatterns: () => [],
+      defaultEnvironments: () => ({ global: 'Development', perProject: {} }),
+    });
+    const { state } = await s.render();
+    expect(provider.built[0]).toEqual({ profile: 'web', environment: 'Development' });
+    expect(state.environment).toBe('Development');
+  });
+
+  /** Validates that switching to another project applies that project's own entry. */
+  it('applies the per-project entry when switching projects', async () => {
+    const provider = new FakeProvider([layer('l', [['A', '1']])]);
+    const projects = [project('a'), project('b')];
+    const s = new PanelSession(projects[0], projects, {
+      createProvider: () => provider,
+      maskPatterns: () => [],
+      defaultEnvironments: () => ({ global: '', perProject: { b: 'Development' } }),
+    });
+    await s.render();
+    expect(provider.built[0].environment).toBe('Production');
+    await s.select({ type: 'select', projectId: 'b' } as never, () => false);
+    await s.render();
+    expect(provider.built[1].environment).toBe('Development');
+  });
+
+  /** Validates that an environment the project does not offer leaves the provider's default in place. */
+  it('keeps the provider default when the configured environment does not exist', async () => {
+    const provider = new FakeProvider([layer('l', [['A', '1']])]);
+    const s = new PanelSession(project('a'), [project('a')], {
+      createProvider: () => provider,
+      maskPatterns: () => [],
+      defaultEnvironments: () => ({ global: 'Nope', perProject: {} }),
+    });
+    await s.render();
+    expect(provider.built[0].environment).toBe('Production');
+  });
+});
+
 describe('PanelSession — project switch during a render', () => {
   /**
    * Mask patterns depend on the project, so a render must use one project throughout. Expected: a switch to a Node

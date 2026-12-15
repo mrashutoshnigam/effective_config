@@ -1,8 +1,9 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { excludeGlob, isIgnoredBelowRoot } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { currentSettings, osEnvironment } from '../hostServices';
+import { currentSettings, ignoredFolders, osEnvironment } from '../hostServices';
 import type { ProjectInfo } from '../provider';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { DotnetProvider } from './dotnetProvider';
@@ -10,12 +11,20 @@ import { DotnetProvider } from './dotnetProvider';
 /** Kind of a .NET project. */
 const DOTNET_KIND = 'dotnet';
 
+/** Folders skipped when looking for `.csproj` files, unless `effectiveConfig.discovery.ignoredFolders` is set. */
+export const IGNORED_FOLDERS: readonly string[] = ['bin', 'obj', 'node_modules'];
+
 /**
  * Discovers .NET projects in the workspace: `.csproj` files whose directory contains `appsettings.json`.
  * @returns The discovered projects, sorted by name.
  */
 async function discoverDotnetProjects(): Promise<ProjectInfo[]> {
-  const uris = await vscode.workspace.findFiles('**/*.csproj', '**/{bin,obj,node_modules}/**');
+  const ignored = ignoredFolders(IGNORED_FOLDERS);
+  const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+  // findFiles matches excludes case-sensitively on Linux, so the names are checked again here.
+  const uris = (await vscode.workspace.findFiles('**/*.csproj', excludeGlob(ignored))).filter(
+    (uri) => !isIgnoredBelowRoot(path.dirname(uri.fsPath), roots, ignored),
+  );
   const projects: ProjectInfo[] = [];
   for (const uri of uris) {
     const dir = path.dirname(uri.fsPath);
