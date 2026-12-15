@@ -1,17 +1,45 @@
 import { describe, it, expect } from 'vitest';
-import { isHighEntropy, isJwt, matchesValueShape } from '../../src/engine/valueShape';
+import { isHighEntropy, matchesValueShape } from '../../src/engine/valueShape';
 
 /** A syntactically valid JWT (header.payload.signature, base64url). */
 const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
 
 describe('value shapes', () => {
-  /** Validates JWT detection: three dot-separated base64url parts starting with the `eyJ` header marker. */
-  it('isJwt accepts a JWT and rejects look-alikes', () => {
-    expect(isJwt(JWT)).toBe(true);
-    expect(isJwt('eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.')).toBe(true);
-    expect(isJwt('a.b.c')).toBe(false);
-    expect(isJwt('eyJhbGci.only-two')).toBe(false);
-    expect(isJwt('Microsoft.AspNetCore.Hosting')).toBe(false);
+  /** Validates JWT detection: three dot-separated base64url parts, the first holding the `eyJ` header marker. */
+  it('jwt accepts a JWT and rejects look-alikes', () => {
+    const jwt = (value: string): boolean => matchesValueShape(value, ['jwt']);
+    expect(jwt(JWT)).toBe(true);
+    expect(jwt('eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.')).toBe(true);
+    expect(jwt('a.b.c')).toBe(false);
+    expect(jwt('eyJhbGci.only-two')).toBe(false);
+    expect(jwt('Microsoft.AspNetCore.Hosting')).toBe(false);
+  });
+
+  /**
+   * Validates that text glued to a JWT does not hide it: `OTEL_EXPORTER_OTLP_HEADERS` encodes the space as `%20`,
+   * and prefixes such as `tok-` are common. Expected: every form matches, as does an encrypted token (JWE) whose
+   * key part is empty.
+   */
+  it.each([`Authorization=Bearer%20${JWT}`, `tok-${JWT}`, `token_${JWT}`, `v1.${JWT}`, `x${JWT}`, 'eyJhbGciOiJkaXIifQ..aXY.Y3Q.dGFn'])('jwt finds a glued or encrypted token — %s', (value) => {
+    expect(matchesValueShape(value, ['jwt'])).toBe(true);
+  });
+
+  /** Validates that a long hostile value is tested in linear time: 1 MB of repeated header markers ends quickly, unmatched. */
+  it('jwt stays fast on a long value', () => {
+    const started = Date.now();
+    expect(matchesValueShape('-eyJ'.repeat(250_000), ['jwt', 'highEntropy'])).toBe(false);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  /**
+   * Validates short hex secrets: 16 symbols cap hex at 4 bits, and a 32-character sample often measures below the
+   * general 3.5. Expected: a 32-hex key at about 3.36 bits matches alone and inside a value; a decimal number does not.
+   */
+  it('highEntropy flags a 32-character hex key but not a long number', () => {
+    const hex = '28d61f7b1f07d88c18f1068410d140b5';
+    expect(isHighEntropy(hex)).toBe(true);
+    expect(matchesValueShape(`https://h/?id=${hex}`, ['highEntropy'])).toBe(true);
+    expect(isHighEntropy('31415926535897932384626433')).toBe(false);
   });
 
   /** Validates the entropy heuristic: long base64/hex-looking tokens with digits match; words, paths, URLs and short values do not. */
