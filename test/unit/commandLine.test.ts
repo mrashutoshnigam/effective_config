@@ -67,3 +67,33 @@ describe('parseCommandLineArgs', () => {
     expect(parseCommandLineArgs('--A=1').entries[0].location).toBeUndefined();
   });
 });
+
+describe('parseCommandLineArgs with switch mappings', () => {
+  const MAP = { '-f': 'Feature:Enabled', '--Feat': 'Feature:Long' };
+
+  /** Validates every form .NET maps, recorded from a real .NET 10 application. Expected: the mapped key with the given value. */
+  it.each([
+    ['-f 1', 'Feature:Enabled', '1'],
+    ['-f=1', 'Feature:Enabled', '1'],
+    ['-F=a=b', 'Feature:Enabled', 'a=b'],
+    ['--feat 2', 'Feature:Long', '2'],
+    ['--FEAT=2', 'Feature:Long', '2'],
+    ['/feat=2', 'Feature:Long', '2'],
+  ])('maps %s', (args, key, value) => {
+    expect(parseCommandLineArgs(args, MAP)).toEqual({ entries: [{ key, value }], diagnostics: [] });
+  });
+
+  /** Validates that switches without a mapping keep their usual handling. Expected: --x is a key, -z is unsupported and its value stays hidden. */
+  it('leaves unmapped switches alone', () => {
+    const r = parseCommandLineArgs('--x=1 -z=hunter2', MAP);
+    expect(r.entries).toEqual([{ key: 'x', value: '1' }]);
+    expect(r.diagnostics).toEqual([{ severity: 'warning', message: 'unsupported argument form: <value>' }]);
+  });
+
+  /** Validates a mapped switch at the end of the line. Expected: a warning naming the switch, and no entry. */
+  it('warns when a mapped switch has no value', () => {
+    expect(parseCommandLineArgs('-f', MAP)).toEqual({
+      entries: [], diagnostics: [{ severity: 'warning', message: 'missing value for argument: -f' }],
+    });
+  });
+});
