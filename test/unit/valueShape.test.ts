@@ -28,8 +28,21 @@ describe('value shapes', () => {
   /** Validates that only the requested shapes are tested. */
   it('matchesValueShape honours the selected shapes', () => {
     expect(matchesValueShape(JWT, ['jwt'])).toBe(true);
-    expect(matchesValueShape(JWT, ['highEntropy'])).toBe(false);
+    expect(matchesValueShape('9f86d081884c7d659a2feaa0c55ad015a3bf4f1b', ['jwt'])).toBe(false);
     expect(matchesValueShape(JWT, [])).toBe(false);
     expect(matchesValueShape(null, ['jwt', 'highEntropy'])).toBe(false);
+  });
+
+  /**
+   * Validates that a token embedded in a larger value counts: a dotenv value such as `Bearer ${TOKEN}` expands
+   * to a string that is no JWT itself, yet leaks one. Expected: embedded JWTs and random tokens match; ordinary
+   * sentences and URLs without a token do not.
+   */
+  it('matchesValueShape finds a token inside a larger value', () => {
+    expect(matchesValueShape(`Bearer ${JWT}`, ['jwt'])).toBe(true);
+    expect(matchesValueShape(`Authorization: "Bearer ${JWT}"; x=1`, ['jwt'])).toBe(true);
+    expect(matchesValueShape('token=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b&x=1', ['highEntropy'])).toBe(true);
+    expect(matchesValueShape('Bearer abc.def.ghi', ['jwt', 'highEntropy'])).toBe(false);
+    expect(matchesValueShape('https://api.example.com/v1/users', ['jwt', 'highEntropy'])).toBe(false);
   });
 });

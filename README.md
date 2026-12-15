@@ -176,7 +176,7 @@ The run mode comes from `RUN_MODE`, then `APP_ENV` (`effectiveConfig.rust.enviro
 | `effectiveConfig.helm.valueFiles` | `[]` | Helm values files applied after the dropdown's file, lowest first, like `helm install -f`, relative to the chart folder. Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
 | `effectiveConfig.maskPatternsByEcosystem` | `{}` | Extra mask globs per ecosystem, added to `maskPatterns`, e.g. `{"python": ["*DSN*"]}`. Ecosystems: `dotnet`, `python`, `node`, `spring`, `compose`, `helm`, `kubernetes`, `laravel`, `rails`, `go`, `rust`. |
-| `effectiveConfig.maskValueShapes` | `[]` | Mask a value by its shape under any key: `jwt`, `highEntropy` (20+ base64/hex characters with a digit and high entropy; a heuristic that can misjudge). |
+| `effectiveConfig.maskValueShapes` | `[]` | Mask a value by its shape under any key, also when the token is inside a longer value (e.g. `Bearer ${TOKEN}`): `jwt`, `highEntropy` (20+ base64/hex characters with a digit and high entropy; a heuristic that can misjudge). |
 | `effectiveConfig.unmaskPatterns` | `[]` | Case-insensitive globs of keys that `maskPatterns`, `maskPatternsByEcosystem` and `maskValueShapes` never mask. See [Masking precedence](#masking-precedence). |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
 | `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |

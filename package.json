@@ -242,7 +242,7 @@
             "enum": ["jwt", "highEntropy"]
           },
           "default": [],
-          "description": "Mask a value by its shape under any key: 'jwt' (JSON Web Tokens) and 'highEntropy' (20+ characters of base64 or hex with a digit and high entropy; a heuristic that can misjudge). Off by default."
+          "description": "Mask a value by its shape under any key, also when the token is inside a longer value: 'jwt' (JSON Web Tokens) and 'highEntropy' (20+ characters of base64 or hex with a digit and high entropy; a heuristic that can misjudge). Off by default."
         },
         "effectiveConfig.node.framework": {
           "type": "string",
