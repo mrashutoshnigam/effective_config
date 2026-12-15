@@ -4,6 +4,7 @@ import { mergeLayers } from '../engine/merge';
 import { buildTree } from '../engine/tree';
 import type { Diagnostic, MergedEntry, SourceLocation } from '../engine/types';
 import type { ConfigProvider, ProjectDescription, ProjectInfo, Selection } from '../provider';
+import { applyDefaultEnvironment } from '../discovery';
 import { copyText, exportText } from './actions';
 import type { ViewNode, ViewState } from './messages';
 import { nextSelection, type SelectMessage } from './selection';
@@ -19,6 +20,8 @@ export interface SessionDeps {
   maskOptions?(): MaskOptions;
   /** Picker tag of a project, e.g. `[.NET]`; defaults to `[kind]`. */
   tag?(project: ProjectInfo): string;
+  /** Configured default environments (global and per project name); none when omitted. */
+  defaultEnvironments?(): { global: string; perProject: Record<string, string> };
 }
 
 /** Result of {@link PanelSession.render}. */
@@ -86,6 +89,13 @@ export class PanelSession {
     return this.description?.watchGlobs ?? [];
   }
 
+  /** Describes a project and applies the configured default environment to its default selection. */
+  private async describeProject(provider: ConfigProvider, project: ProjectInfo): Promise<ProjectDescription> {
+    const description = await provider.describe(project);
+    const configured = this.deps.defaultEnvironments?.();
+    return configured ? applyDefaultEnvironment(description, project, configured.global, configured.perProject) : description;
+  }
+
   /** Reads the sources for the current selection and produces the view state. Never throws. */
   async render(): Promise<RenderResult> {
     const token = ++this.renderCounter;
@@ -96,7 +106,7 @@ export class PanelSession {
     let watchPaths: string[] | undefined;
     try {
       const provider = this.deps.createProvider(this.current);
-      const description = await provider.describe(this.current);
+      const description = await this.describeProject(provider, this.current);
       this.description = description;
       if (!this.selectionReady) {
         this.selection = { ...description.defaultSelection };
@@ -168,7 +178,7 @@ export class PanelSession {
       }
       const projectChanged = target !== this.current;
       const needsDescription = projectChanged || (message.profile !== undefined && message.profile !== null);
-      const description = needsDescription ? await this.deps.createProvider(target).describe(target) : undefined;
+      const description = needsDescription ? await this.describeProject(this.deps.createProvider(target), target) : undefined;
       if (token !== this.selectCounter) {
         return { kind: 'failed' };
       }

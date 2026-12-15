@@ -34,16 +34,19 @@ export interface Ecosystem {
  * other ecosystems keep working.
  * @param ecosystems The registry, in discovery order.
  * @param onFailure Called with the ecosystem and the error when its discovery throws.
+ * @param include Decides which discovered projects to keep; applied before the next ecosystem runs, so
+ * later ecosystems only see kept projects. Keeps every project when omitted.
  * @returns All projects, sorted by name and then kind.
  */
 export async function discoverProjects(
   ecosystems: readonly Ecosystem[],
   onFailure: (ecosystem: Ecosystem, error: unknown) => void = () => undefined,
+  include: (project: ProjectInfo) => boolean = () => true,
 ): Promise<ProjectInfo[]> {
   const projects: ProjectInfo[] = [];
   for (const ecosystem of ecosystems) {
     try {
-      projects.push(...(await ecosystem.discover([...projects])));
+      projects.push(...(await ecosystem.discover([...projects])).filter(include));
     } catch (error) {
       onFailure(ecosystem, error);
     }

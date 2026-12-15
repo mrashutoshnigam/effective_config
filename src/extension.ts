@@ -1,8 +1,10 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { findOwningProject } from './dotnet/projectDiscovery';
+import { isIncluded } from './discovery';
 import { discoverProjects, preferredKindForFile, projectTag, type Ecosystem } from './ecosystem';
 import { ECOSYSTEMS, registerEcosystem } from './hostEcosystems';
+import { currentSettings } from './hostServices';
 import type { ProjectInfo } from './provider';
 import { ConfigPanel } from './panel/ConfigPanel';
 import type { ViewState, WebviewMessage } from './panel/messages';
@@ -28,7 +30,13 @@ export interface ExtensionApi {
 
 /** Discovers the projects of every registered ecosystem. */
 function discoverAll(): Promise<ProjectInfo[]> {
-  return discoverProjects(ECOSYSTEMS, (ecosystem, err) => console.error(`Effective Config: ${ecosystem.tag} project discovery failed`, err));
+  const include = currentSettings().discovery.include;
+  const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+  return discoverProjects(
+    ECOSYSTEMS,
+    (ecosystem, err) => console.error(`Effective Config: ${ecosystem.tag} project discovery failed`, err),
+    (project) => isIncluded(project.dir, roots, include),
+  );
 }
 
 /**
