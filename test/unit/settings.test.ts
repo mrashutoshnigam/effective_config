@@ -32,9 +32,25 @@ describe('readSettings', () => {
       unmaskPatterns: ['Api:Key'],
       maskPatternsByEcosystem: { python: ['*DSN*'] },
       maskValueShapes: ['jwt', 'highEntropy'],
+      discovery: { ignoredFolders: [], include: [] },
+      defaultEnvironment: '',
+      defaultEnvironmentByProject: {},
       dotnet: { jsonLayers: ['a.json'] },
       python: { envFiles: ['.env'], fileOverridesOs: true, envPrefixes: ['APP_'], nestedDelimiter: '.', environmentVariables: ['MODE'] },
     });
+  });
+
+  /** Validates the discovery and default-environment settings are read into their place and bad values are dropped. */
+  it('reads the discovery and default environment settings', () => {
+    const s = readSettings(source({
+      'discovery.ignoredFolders': ['dist', 'out'],
+      'discovery.include': ['services/*'],
+      defaultEnvironment: 'Staging',
+      defaultEnvironmentByProject: { api: 'Production', bad: 3 },
+    }));
+    expect(s.discovery).toEqual({ ignoredFolders: ['dist', 'out'], include: ['services/*'] });
+    expect(s.defaultEnvironment).toBe('Staging');
+    expect(s.defaultEnvironmentByProject).toEqual({ api: 'Production' });
   });
 
   it('keeps an explicitly empty list — an empty list is a valid choice, not a missing value', () => {
@@ -64,6 +80,10 @@ describe('package.json contribution defaults', () => {
     expect(declared('unmaskPatterns')).toEqual(DEFAULT_SETTINGS.unmaskPatterns);
     expect(declared('maskPatternsByEcosystem')).toEqual(DEFAULT_SETTINGS.maskPatternsByEcosystem);
     expect(declared('maskValueShapes')).toEqual(DEFAULT_SETTINGS.maskValueShapes);
+    expect(declared('discovery.ignoredFolders')).toEqual(DEFAULT_SETTINGS.discovery.ignoredFolders);
+    expect(declared('discovery.include')).toEqual(DEFAULT_SETTINGS.discovery.include);
+    expect(declared('defaultEnvironment')).toEqual(DEFAULT_SETTINGS.defaultEnvironment);
+    expect(declared('defaultEnvironmentByProject')).toEqual(DEFAULT_SETTINGS.defaultEnvironmentByProject);
     expect(declared('dotnet.jsonLayers')).toEqual(DEFAULT_SETTINGS.dotnet.jsonLayers);
     expect(declared('python.envFiles')).toEqual(DEFAULT_SETTINGS.python.envFiles);
     expect(declared('python.fileOverridesOs')).toEqual(DEFAULT_SETTINGS.python.fileOverridesOs);
@@ -76,6 +96,10 @@ describe('package.json contribution defaults', () => {
     const keys = Object.keys(manifest.contributes.configuration.properties).sort();
     expect(keys).toEqual([
       'effectiveConfig.compose.files',
+      'effectiveConfig.defaultEnvironment',
+      'effectiveConfig.defaultEnvironmentByProject',
+      'effectiveConfig.discovery.ignoredFolders',
+      'effectiveConfig.discovery.include',
       'effectiveConfig.dotnet.jsonLayers',
       'effectiveConfig.go.viper.configName',
       'effectiveConfig.go.viper.configPaths',

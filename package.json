@@ -99,6 +99,35 @@
           "scope": "resource",
           "description": "Compose files to load, lowest priority first, like docker compose -f; relative to the project folder. Empty uses COMPOSE_FILE or the default compose.yaml and override file."
         },
+        "effectiveConfig.discovery.ignoredFolders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Folder names skipped, at any depth, when looking for projects. Empty (default) keeps each ecosystem's own list (node_modules and .git, plus vendor for Go, Laravel and Rails, target for Rust, venv folders for Python, build output for Spring). A non-empty list replaces those lists for every ecosystem."
+        },
+        "effectiveConfig.discovery.include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Only list projects whose workspace-relative folder matches one of these case-insensitive globs (* matches any characters, including '/'; '.' is the workspace root), e.g. [\"services/*\"]. A glob naming a folder also covers the projects below it. Empty (default) lists every project."
+        },
+        "effectiveConfig.defaultEnvironment": {
+          "type": "string",
+          "default": "",
+          "description": "Environment preselected when a project offers it, e.g. Production. Empty (default) keeps each ecosystem's own default. Ignored for a project that has no such environment."
+        },
+        "effectiveConfig.defaultEnvironmentByProject": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Preselected environment per project name, e.g. {\"my-api\": \"Staging\"}. Overrides effectiveConfig.defaultEnvironment for that project."
+        },
         "effectiveConfig.dotnet.jsonLayers": {
           "type": "array",
           "items": {
