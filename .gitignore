@@ -7,3 +7,5 @@ out/
 test/fixtures/.tmp-*/
 test/fixtures/**/bin/
 test/fixtures/**/obj/
+# Written by the integration tests when they change workspace settings.
+test/fixtures/.vscode/settings.json
