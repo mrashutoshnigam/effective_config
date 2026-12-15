@@ -1,4 +1,5 @@
 import { DEFAULT_JSON_LAYERS } from './dotnet/environments';
+import { MASK_SHAPES, type MaskShape } from './engine/valueShape';
 import { DEFAULT_ENV_FILES, DEFAULT_ENV_NAME_VARIABLES } from './python/environments';
 import { IGNORED_FOLDERS, PYTHON_MARKERS } from './python/projectDiscovery';
 
@@ -16,6 +17,12 @@ export interface SettingsSource {
 export interface Settings {
   /** Glob patterns (case-insensitive) of keys whose values are masked. */
   maskPatterns: string[];
+  /** Glob patterns (case-insensitive) of keys never masked by a pattern or value shape; secret layers stay masked. */
+  unmaskPatterns: string[];
+  /** Extra mask patterns by ecosystem kind (`dotnet`, `python`, `spring`, ...), added to {@link Settings.maskPatterns}. */
+  maskPatternsByEcosystem: Record<string, string[]>;
+  /** Value shapes that mask a value under any key; empty by default. */
+  maskValueShapes: MaskShape[];
   /** .NET specific settings. */
   dotnet: {
     /** JSON layer patterns, lowest priority first; `{env}` is the environment placeholder. */
@@ -42,6 +49,9 @@ export const DEFAULT_MASK_PATTERNS: readonly string[] = ['*Password*', '*Secret*
 /** The defaults of every setting. They must equal the defaults declared in `package.json` (a test enforces this). */
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   maskPatterns: [...DEFAULT_MASK_PATTERNS],
+  unmaskPatterns: [],
+  maskPatternsByEcosystem: {},
+  maskValueShapes: [],
   dotnet: { jsonLayers: [...DEFAULT_JSON_LAYERS] },
   python: {
     envFiles: [...DEFAULT_ENV_FILES],
@@ -64,6 +74,36 @@ function primitive<T extends string | boolean>(source: SettingsSource, key: stri
   return typeof value === typeof fallback ? (value as T) : fallback;
 }
 
+/** Reads a map of string lists by name, dropping values that are not lists and list items that are not strings. */
+function listMap(source: SettingsSource, key: string): Record<string, string[]> {
+  const value = source.get<unknown>(key);
+  const result: Record<string, string[]> = {};
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    for (const [name, list] of Object.entries(value)) {
+      if (Array.isArray(list)) {
+        result[name] = list.filter((v): v is string => typeof v === 'string');
+      }
+    }
+  }
+  return result;
+}
+
+/** Reads the value shapes, dropping unknown names. */
+function shapeList(source: SettingsSource, key: string): MaskShape[] {
+  const value = source.get<unknown>(key);
+  return Array.isArray(value) ? value.filter((v): v is MaskShape => MASK_SHAPES.includes(v as MaskShape)) : [];
+}
+
+/**
+ * Lists the mask patterns of one ecosystem: the global ones plus those configured for its kind.
+ * @param settings The settings.
+ * @param kind Ecosystem kind of the shown project, e.g. `python`.
+ * @returns The patterns, global first.
+ */
+export function maskPatternsFor(settings: Settings, kind: string): string[] {
+  return [...settings.maskPatterns, ...(settings.maskPatternsByEcosystem[kind] ?? [])];
+}
+
 /**
  * Reads all settings, applying defaults for missing or wrongly typed values.
  * @param source Where the raw values come from.
@@ -73,6 +113,9 @@ export function readSettings(source: SettingsSource): Settings {
   const d = DEFAULT_SETTINGS;
   return {
     maskPatterns: stringList(source, 'maskPatterns', d.maskPatterns),
+    unmaskPatterns: stringList(source, 'unmaskPatterns', d.unmaskPatterns),
+    maskPatternsByEcosystem: listMap(source, 'maskPatternsByEcosystem'),
+    maskValueShapes: shapeList(source, 'maskValueShapes'),
     dotnet: { jsonLayers: stringList(source, 'dotnet.jsonLayers', d.dotnet.jsonLayers) },
     python: {
       envFiles: stringList(source, 'python.envFiles', d.python.envFiles),

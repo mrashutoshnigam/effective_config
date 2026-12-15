@@ -180,4 +180,49 @@ describe('mergeLayers', () => {
       expect(r[0].overridden[0].references).toEqual(['X']);
     });
   });
+
+  /** Validates the allowlist: a key matching both a mask pattern and an unmask pattern is not sensitive. */
+  it('unmask pattern beats a mask pattern — Api:Key shown, Api:Secret still masked', () => {
+    const r = mergeLayers([L('a', { 'Api:Key': 'k', 'Api:Secret': 's' })], ['Api:*'], { unmask: ['Api:Key'] });
+    expect(r.find((e) => e.key === 'Api:Key')?.sensitive).toBe(false);
+    expect(r.find((e) => e.key === 'Api:Secret')?.sensitive).toBe(true);
+  });
+
+  /** Validates that the allowlist never overrides a secret layer: layer.sensitive stays sensitive. */
+  it('unmask pattern does not unmask a secret layer', () => {
+    const r = mergeLayers([L('sec', { 'Api:Key': 'k' }, { sensitive: true })], ['Api:*'], { unmask: ['Api:*'] });
+    expect(r[0].sensitive).toBe(true);
+  });
+
+  /** Validates that unmask does not hide taint from references: the expansion of a masked key stays masked. */
+  it('unmask pattern does not unmask a value expanded from a masked key', () => {
+    const layer: Layer = { id: 'a', label: 'A', kind: 'json', sensitive: false, entries: [
+      { key: 'DbPassword', value: 'p' },
+      { key: 'Url', value: 'x:p', references: ['DbPassword'] },
+    ] };
+    const r = mergeLayers([layer], ['*Password*'], { unmask: ['Url'] });
+    expect(r.find((e) => e.key === 'Url')?.sensitive).toBe(true);
+    expect(mergeLayers([layer], ['*Password*'], { unmask: ['Url', 'DbPassword'] }).find((e) => e.key === 'Url')?.sensitive).toBe(false);
+  });
+
+  /** Validates opt-in value-shape masking: a JWT value is sensitive under any key; off by default. */
+  it('masks a JWT value when the jwt shape is enabled', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+    const layers = [L('a', { Token: jwt, Name: 'x' })];
+    expect(mergeLayers(layers, []).every((e) => !e.sensitive)).toBe(true);
+    const r = mergeLayers(layers, [], { shapes: ['jwt'] });
+    expect(r.find((e) => e.key === 'Token')?.sensitive).toBe(true);
+    expect(r.find((e) => e.key === 'Name')?.sensitive).toBe(false);
+  });
+
+  /** Validates that the allowlist also beats value-shape masking. */
+  it('a value shape in an overridden layer masks the whole entry', () => {
+    const r = mergeLayers([L('a', { Id: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b' }), L('b', { Id: 'x' })], [], { shapes: ['highEntropy'] });
+    expect(r[0].sensitive).toBe(true);
+  });
+
+  it('unmask pattern beats a value-shape mask', () => {
+    const r = mergeLayers([L('a', { Token: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b' })], [], { shapes: ['highEntropy'], unmask: ['Token'] });
+    expect(r[0].sensitive).toBe(false);
+  });
 });

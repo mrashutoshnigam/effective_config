@@ -1,4 +1,5 @@
 import { normalizeKey } from '../engine/keys';
+import type { MaskOptions } from '../engine/mask';
 import { mergeLayers } from '../engine/merge';
 import { buildTree } from '../engine/tree';
 import type { Diagnostic, MergedEntry, SourceLocation } from '../engine/types';
@@ -12,8 +13,10 @@ import { RevealState, toViewModel } from './viewModel';
 export interface SessionDeps {
   /** Builds the provider for a project. */
   createProvider(project: ProjectInfo): ConfigProvider;
-  /** Current mask patterns. */
-  maskPatterns(): string[];
+  /** Current mask patterns for a project: the global ones plus those of its ecosystem. */
+  maskPatterns(project: ProjectInfo): string[];
+  /** Current allowlist and value shapes; none when omitted. */
+  maskOptions?(): MaskOptions;
   /** Picker tag of a project, e.g. `[.NET]`; defaults to `[kind]`. */
   tag?(project: ProjectInfo): string;
 }
@@ -86,26 +89,28 @@ export class PanelSession {
   /** Reads the sources for the current selection and produces the view state. Never throws. */
   async render(): Promise<RenderResult> {
     const token = ++this.renderCounter;
+    // A select() may switch projects while this render awaits; the mask patterns must match the layers.
+    const project = this.current;
     const projects = this.all.map((p) => ({ id: p.id, name: p.name, kind: p.kind, tag: this.tagOf(p) }));
     let state: ViewState;
     let locations = new Map<string, SourceLocation>();
     let entries: MergedEntry[] = [];
     let watchPaths: string[] | undefined;
     try {
-      const provider = this.deps.createProvider(this.current);
-      const description = await provider.describe(this.current);
+      const provider = this.deps.createProvider(project);
+      const description = await provider.describe(project);
       this.description = description;
       if (!this.selectionReady) {
         this.selection = { ...description.defaultSelection };
         this.selectionReady = true;
       }
-      const build = await provider.buildLayers(this.current, this.selection);
+      const build = await provider.buildLayers(project, this.selection);
       watchPaths = build.watchPaths;
-      entries = mergeLayers(build.layers, this.deps.maskPatterns());
+      entries = mergeLayers(build.layers, this.deps.maskPatterns(project), this.deps.maskOptions?.());
       const root = toViewModel(buildTree(entries), this.reveals.current(entries), locations, `r${token}`);
       state = {
         projects,
-        projectId: this.current.id,
+        projectId: project.id,
         profiles: description.profiles,
         profile: this.selection.profile,
         environments: description.environments,
@@ -124,7 +129,7 @@ export class PanelSession {
       };
       state = {
         projects,
-        projectId: this.current.id,
+        projectId: project.id,
         profiles: [],
         profile: this.selection.profile,
         environments: [this.selection.environment],

@@ -270,6 +270,42 @@
           ],
           "description": "Case-insensitive glob patterns of keys whose values are masked by default (* matches any characters, including ':')."
         },
+        "effectiveConfig.unmaskPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Case-insensitive globs of keys (':' between segments) never masked by maskPatterns, maskPatternsByEcosystem or maskValueShapes. A key from a secret layer (User Secrets, a file named *secret*, a custom layer marked sensitive) or expanded from a masked key stays masked."
+        },
+        "effectiveConfig.maskPatternsByEcosystem": {
+          "type": "object",
+          "properties": {
+            "dotnet": { "type": "array", "items": { "type": "string" } },
+            "python": { "type": "array", "items": { "type": "string" } },
+            "node": { "type": "array", "items": { "type": "string" } },
+            "spring": { "type": "array", "items": { "type": "string" } },
+            "compose": { "type": "array", "items": { "type": "string" } },
+            "helm": { "type": "array", "items": { "type": "string" } },
+            "kubernetes": { "type": "array", "items": { "type": "string" } },
+            "laravel": { "type": "array", "items": { "type": "string" } },
+            "rails": { "type": "array", "items": { "type": "string" } },
+            "go": { "type": "array", "items": { "type": "string" } },
+            "rust": { "type": "array", "items": { "type": "string" } }
+          },
+          "additionalProperties": false,
+          "default": {},
+          "description": "Extra mask globs per ecosystem, added to maskPatterns, e.g. {\"python\": [\"*DSN*\"]}. Write ':' between key segments in every ecosystem, e.g. spring:datasource:*. Ecosystems: dotnet, python, node, spring, compose, helm, kubernetes, laravel, rails, go, rust."
+        },
+        "effectiveConfig.maskValueShapes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["jwt", "highEntropy"]
+          },
+          "default": [],
+          "description": "Mask a value by its shape under any key, also when the token is inside a longer value: 'jwt' (JSON Web Tokens) and 'highEntropy' (20+ characters of base64 or hex with a digit and high entropy; a heuristic that can misjudge, for example GUIDs and long paths). Off by default."
+        },
         "effectiveConfig.node.framework": {
           "type": "string",
           "enum": [

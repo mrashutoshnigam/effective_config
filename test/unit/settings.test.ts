@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { DEFAULT_SETTINGS, pythonExcludeGlob, pythonMarkerGlob, readSettings, type SettingsSource } from '../../src/settings';
+import { DEFAULT_SETTINGS, maskPatternsFor, pythonExcludeGlob, pythonMarkerGlob, readSettings, type SettingsSource } from '../../src/settings';
 import { IGNORED_FOLDERS, PYTHON_MARKERS } from '../../src/python/projectDiscovery';
 
 /** Builds a settings source over a plain key → value map (keys relative to the `effectiveConfig` section). */
@@ -17,6 +17,9 @@ describe('readSettings', () => {
   it('reads every configured value into its place', () => {
     const s = readSettings(source({
       maskPatterns: ['*pw*'],
+      unmaskPatterns: ['Api:Key'],
+      maskPatternsByEcosystem: { python: ['*DSN*', 5], bad: 'x' },
+      maskValueShapes: ['jwt', 'nonsense', 'highEntropy'],
       'dotnet.jsonLayers': ['a.json'],
       'python.envFiles': ['.env'],
       'python.fileOverridesOs': true,
@@ -26,6 +29,9 @@ describe('readSettings', () => {
     }));
     expect(s).toEqual({
       maskPatterns: ['*pw*'],
+      unmaskPatterns: ['Api:Key'],
+      maskPatternsByEcosystem: { python: ['*DSN*'] },
+      maskValueShapes: ['jwt', 'highEntropy'],
       dotnet: { jsonLayers: ['a.json'] },
       python: { envFiles: ['.env'], fileOverridesOs: true, envPrefixes: ['APP_'], nestedDelimiter: '.', environmentVariables: ['MODE'] },
     });
@@ -55,6 +61,9 @@ describe('package.json contribution defaults', () => {
 
   it('matches the defaults in code — one source of truth, no drift', () => {
     expect(declared('maskPatterns')).toEqual(DEFAULT_SETTINGS.maskPatterns);
+    expect(declared('unmaskPatterns')).toEqual(DEFAULT_SETTINGS.unmaskPatterns);
+    expect(declared('maskPatternsByEcosystem')).toEqual(DEFAULT_SETTINGS.maskPatternsByEcosystem);
+    expect(declared('maskValueShapes')).toEqual(DEFAULT_SETTINGS.maskValueShapes);
     expect(declared('dotnet.jsonLayers')).toEqual(DEFAULT_SETTINGS.dotnet.jsonLayers);
     expect(declared('python.envFiles')).toEqual(DEFAULT_SETTINGS.python.envFiles);
     expect(declared('python.fileOverridesOs')).toEqual(DEFAULT_SETTINGS.python.fileOverridesOs);
@@ -76,6 +85,8 @@ describe('package.json contribution defaults', () => {
       'effectiveConfig.helm.valueFiles',
       'effectiveConfig.layers.custom',
       'effectiveConfig.maskPatterns',
+      'effectiveConfig.maskPatternsByEcosystem',
+      'effectiveConfig.maskValueShapes',
       'effectiveConfig.node.framework',
       'effectiveConfig.python.envFiles',
       'effectiveConfig.python.environmentVariables',
@@ -87,7 +98,17 @@ describe('package.json contribution defaults', () => {
       'effectiveConfig.rust.envPrefixSeparator',
       'effectiveConfig.rust.envSeparator',
       'effectiveConfig.rust.environmentVariables',
+      'effectiveConfig.unmaskPatterns',
     ].sort());
+  });
+});
+
+describe('maskPatternsFor', () => {
+  /** Validates that an ecosystem's patterns are appended to the global ones, and other kinds get only the global ones. */
+  it('adds the ecosystem patterns after the global ones', () => {
+    const s = { ...DEFAULT_SETTINGS, maskPatterns: ['*Key*'], maskPatternsByEcosystem: { python: ['*DSN*'] } };
+    expect(maskPatternsFor(s, 'python')).toEqual(['*Key*', '*DSN*']);
+    expect(maskPatternsFor(s, 'dotnet')).toEqual(['*Key*']);
   });
 });
 
