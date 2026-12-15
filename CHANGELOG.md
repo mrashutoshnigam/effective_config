@@ -4,6 +4,7 @@
 
 ### Added
 
+- Custom layers: the new `effectiveConfig.layers.custom` setting adds JSON, YAML, dotenv or `.properties` files to any project's merge, with provenance, for sources the extension does not simulate (for example `AddYamlFile("config/local.yaml")` in .NET). Each entry sets a `path` (with `{env}`), an optional `format` (inferred from the file name), `kind`, `sensitive` and `projects` filter, and a `priority`: `highest` (default), `lowest`, `after:<kind>` or `before:<kind>`. Invalid entries are skipped with a warning, and `package.json` declares the setting's schema.
 - Laravel support: folders with `artisan` are `[Laravel]` projects. The environment picker simulates the shell's `APP_ENV`: Laravel loads `.env.{APP_ENV}` instead of `.env` when it exists, and OS variables win. A cached configuration (`bootstrap/cache/config.php`) gives a warning.
 - Rails support: folders with `config/application.rb` are `[Rails]` projects, in dotenv-rails order (`.env` < `.env.{env}` < `.env.local` < `.env.{env}.local`, `.env.local` skipped in `test`, OS wins), with the environment from `RAILS_ENV` / `RACK_ENV` and a note when the Gemfile lacks dotenv.
 - Go support: modules requiring Viper are `[Go]` projects: the config file `ReadInConfig` finds (JSON, TOML, YAML), an optional `{configName}.{env}` overlay, `AutomaticEnv` with prefix and key replacer, and the env and flags of Go launch configurations. New settings `effectiveConfig.go.viper.configName`, `configPaths`, `envPrefix` and `envKeyReplacer`.
