@@ -4,6 +4,7 @@ import { DotnetProvider } from '../../src/dotnet/dotnetProvider';
 import { DEFAULT_JSON_LAYERS } from '../../src/dotnet/environments';
 import { DEFAULT_VIPER_SETTINGS } from '../../src/go/settings';
 import { ViperProvider } from '../../src/go/viperProvider';
+import { NodeProvider } from '../../src/node/nodeProvider';
 import { LaravelProvider } from '../../src/laravel/laravelProvider';
 import { DEFAULT_ENV_FILES, DEFAULT_ENV_NAME_VARIABLES } from '../../src/python/environments';
 import { PythonProvider } from '../../src/python/pythonProvider';
@@ -11,6 +12,7 @@ import { RailsProvider } from '../../src/rails/railsProvider';
 import { ConfigRsProvider } from '../../src/rust/configRsProvider';
 import { DEFAULT_CONFIG_RS_SETTINGS } from '../../src/rust/settings';
 import { SpringProvider } from '../../src/spring/springProvider';
+import { mergeLayers } from '../../src/engine/merge';
 import { nodeFileSystem } from '../../src/sources/fileSystem';
 import type { OsEnvPolicy } from '../../src/sources/osEnvPolicy';
 import type { Layer } from '../../src/engine/types';
@@ -55,7 +57,8 @@ const goProject: ProjectInfo = { id: 'g', name: 'g', dir: goDir, projectFile: pa
 const rustDir = path.join('/c');
 const rustProject: ProjectInfo = { id: 'c', name: 'c', dir: rustDir, projectFile: path.join(rustDir, 'Cargo.toml'), kind: 'rust' };
 const appDir = path.join('/a');
-const appProject = (kind: 'laravel' | 'rails'): ProjectInfo => ({ id: 'a', name: 'a', dir: appDir, projectFile: path.join(appDir, kind === 'rails' ? 'Gemfile' : 'artisan'), kind });
+const APP_FILES = { laravel: 'artisan', rails: 'Gemfile', node: 'package.json' } as const;
+const appProject = (kind: keyof typeof APP_FILES): ProjectInfo => ({ id: 'a', name: 'a', dir: appDir, projectFile: path.join(appDir, APP_FILES[kind]), kind });
 const dev: Selection = { environment: 'development' };
 
 const CASES: Case[] = [
@@ -71,6 +74,12 @@ const CASES: Case[] = [
       fs: nodeFileSystem, osEnv, workspaceRoot: FIXTURES, envFiles: DEFAULT_ENV_FILES, fileOverridesOs: false,
       envPrefixes: ['APP_'], nestedDelimiter: '__', environmentVariables: DEFAULT_ENV_NAME_VARIABLES, osEnvPolicy,
     }).buildLayers(pyProject, { environment: 'development' })),
+  },
+  {
+    name: 'Node', relevant: 'APP_NAME',
+    keys: async (osEnv, osEnvPolicy) => osKeys(await new NodeProvider({
+      fs: memoryFs({ '/a/package.json': '{}', '/a/.env': 'APP_NAME=file\n' }), osEnv, osEnvPolicy, framework: 'generic',
+    }).buildLayers(appProject('node'), dev)),
   },
   {
     name: 'Spring', relevant: 'SPRING_PROFILES_ACTIVE',
@@ -141,5 +150,53 @@ describe.each(CASES)('OS environment mode — $name', (c) => {
   it('include adds a matching variable', async () => {
     const keys = await c.keys(env(), { ...FILTERED, include: ['zzz_*'] });
     expect(keys.some((k) => k.includes('zzz_unrelated'))).toBe(!c.derived);
+  });
+});
+
+describe('OS environment mode — Spring placeholders', () => {
+  const OS = { FOO: 'foo', DB_SECRET: 's3', APP_REGION: 'eu', APP_ZONE: 'os', JAVA_HOME: '/jdk' };
+  const TEXT = ['app.name=n', 'app.zone=file', 'exact=x-${FOO}', 'pw=${DB_SECRET}', 'relaxed=x-${app.region}', 'both=${app.zone}', 'jvm=${java.home}/lib', ''].join('\n');
+
+  /**
+   * Builds the fixture under a policy.
+   * @param osEnvPolicy The policy.
+   * @returns The OS layer's keys, the merged result by key, and the diagnostic messages.
+   */
+  const build = async (osEnvPolicy: OsEnvPolicy) => {
+    const built = await new SpringProvider({
+      fs: memoryFs({ [path.join(SPRING_DIR, 'src/main/resources/application.properties').replace(/\\/g, '/')]: TEXT }),
+      osEnv: OS, workspaceFolder: path.resolve('/w'), osEnvPolicy,
+    }).buildLayers(springProject, dev);
+    const merged = new Map(mergeLayers(built.layers, ['*secret*']).map((m) => [m.key, m]));
+    return { os: osKeys(built), merged, messages: built.diagnostics.map((d) => d.message) };
+  };
+
+  /**
+   * The policy only controls what is displayed, so every mode must resolve placeholders alike: exact and
+   * relaxed names read the OS environment, and a JVM property is never taken from a similarly named variable.
+   * Expected: the same values and diagnostics as `filtered` in every mode.
+   */
+  it.each([
+    ['filtered', FILTERED],
+    ['all', ALL],
+    ['none', NONE],
+    ['filtered with exclude', { ...FILTERED, exclude: ['*'] }],
+    ['all with exclude', { ...ALL, exclude: ['*'] }],
+  ])('%s resolves placeholders from the full OS environment', async (_name, policy) => {
+    const { merged, messages } = await build(policy);
+    expect(['exact', 'pw', 'relaxed', 'both', 'jvm'].map((k) => merged.get(k)?.value)).toEqual(['x-foo', 's3', 'x-eu', 'os', '${java.home}/lib']);
+    expect(merged.get('pw')?.sensitive).toBe(true);
+    expect(messages).toEqual(['Active profiles: development', "A JVM system property read by 'jvm' is not simulated"]);
+  });
+
+  /**
+   * A placeholder must not bring back a variable the policy hides. Expected: no OS layer under `none` or a
+   * full exclude; only the excluded variable is missing under a narrower one.
+   */
+  it('does not add a hidden variable read by a placeholder to the OS layer', async () => {
+    expect((await build(NONE)).os).toEqual([]);
+    expect((await build({ ...FILTERED, exclude: ['*'] })).os).toEqual([]);
+    expect((await build({ ...ALL, exclude: ['*'] })).os).toEqual([]);
+    expect((await build({ ...FILTERED, exclude: ['db_*'] })).os).toEqual(['app_region', 'app_zone', 'foo']);
   });
 });
