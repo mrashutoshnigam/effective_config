@@ -128,6 +128,12 @@
           "default": {},
           "description": "Preselected environment per project name, e.g. {\"my-api\": \"Staging\"}. Overrides effectiveConfig.defaultEnvironment for every project with that name."
         },
+        "effectiveConfig.dotnet.hostEnvVars": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Also show ASPNETCORE_ and DOTNET_ variables without their prefix, in the lowest layer, as the .NET host loads them: ASPNETCORE_URLS sets URLS unless appsettings.json does."
+        },
         "effectiveConfig.dotnet.jsonLayers": {
           "type": "array",
           "items": {
@@ -139,6 +145,25 @@
             "appsettings.secrets.json"
           ],
           "description": "JSON configuration layers, lowest priority first. {env} is replaced by the selected environment."
+        },
+        "effectiveConfig.dotnet.switchMappings": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^-"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": {},
+          "scope": "resource",
+          "markdownDescription": "Command-line switch mappings of the app, as passed to `AddCommandLine(args, switchMappings)`, e.g. `{\"-f\": \"Feature:Enabled\"}`. Applied to the launch profile's `commandLineArgs`."
+        },
+        "effectiveConfig.dotnet.userSecrets": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Load user secrets in the Development environment. Turn off for apps that do not load them."
         },
         "effectiveConfig.go.viper.configName": {
           "type": "string",

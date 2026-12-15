@@ -3,10 +3,11 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { excludeGlob, isIgnoredBelowRoot } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
-import { currentSettings, ignoredFolders, osEnvironment } from '../hostServices';
+import { currentSettings, ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import type { ProjectInfo } from '../provider';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { DotnetProvider } from './dotnetProvider';
+import { readDotnetSettings } from './settings';
 
 /** Kind of a .NET project. */
 const DOTNET_KIND = 'dotnet';
@@ -54,12 +55,13 @@ export const DOTNET_ECOSYSTEM: Ecosystem = {
   /** @inheritdoc */
   discover: () => discoverDotnetProjects(),
   /** @inheritdoc */
-  createProvider: () =>
+  createProvider: (project) =>
     new DotnetProvider({
       fs: nodeFileSystem,
       osEnv: osEnvironment(), osEnvPolicy: currentSettings().osEnv,
       platform: process.platform,
       homeDir: os.homedir(),
       jsonLayers: currentSettings().dotnet.jsonLayers,
+      settings: readDotnetSettings(settingsSource(vscode.Uri.file(project.dir))),
     }),
 };

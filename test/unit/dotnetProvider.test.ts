@@ -4,6 +4,10 @@ import { DotnetProvider } from '../../src/dotnet/dotnetProvider';
 import { DEFAULT_JSON_LAYERS } from '../../src/dotnet/environments';
 import { nodeFileSystem, type FileSystem } from '../../src/sources/fileSystem';
 import type { ProjectInfo } from '../../src/provider';
+import type { DotnetSettings } from '../../src/dotnet/settings';
+import { mergeLayers } from '../../src/engine/merge';
+import { DEFAULT_MASK_PATTERNS } from '../../src/settings';
+import type { OsEnvPolicy } from '../../src/sources/osEnvPolicy';
 
 const FIXTURES = path.resolve(__dirname, '../fixtures');
 const project = (name: string): ProjectInfo => {
@@ -19,25 +23,29 @@ const overlayFs = (overlay: Record<string, string>): FileSystem => ({
   listDir: (d) => nodeFileSystem.listDir(d),
 });
 
-/** Provider on a simulated Windows host with APPDATA=C:\A; `osEnv` is merged over it. */
-const make = (overlay: Record<string, string> = {}, osEnv: Record<string, string> = {}): DotnetProvider =>
+/** Provider on a simulated Windows host with APPDATA=C:\A; `osEnv` is merged over it and `settings` over the defaults. */
+const make = (
+  overlay: Record<string, string> = {}, osEnv: Record<string, string> = {}, settings: Partial<DotnetSettings> = {}, osEnvPolicy?: OsEnvPolicy,
+): DotnetProvider =>
   new DotnetProvider({
     fs: overlayFs(overlay),
     osEnv: { APPDATA: 'C:\\A', ...osEnv },
     platform: 'win32',
     homeDir: 'C:\\H',
     jsonLayers: DEFAULT_JSON_LAYERS,
+    osEnvPolicy,
+    settings: { switchMappings: {}, hostEnvVars: true, userSecrets: true, diagnostics: [], ...settings },
   });
 
 /** OS var matching the top-level key "Logging" so the envOs layer is present. */
 const LOGGING_OS = { Logging__LogLevel__Default: 'Critical' };
 
 describe('DotnetProvider.buildLayers', () => {
-  it('Development selection yields layers in agreed order — 7 layers ending with command line', async () => {
+  it('Development selection yields layers in agreed order — 8 layers from host variables to command line', async () => {
     const build = await make({ [SECRETS_PATH]: '{"Api":{"Url":"x"}}' }, LOGGING_OS)
       .buildLayers(project('WebApp'), { profile: 'WebApp', environment: 'Development' });
     expect(build.layers.map((l) => l.id)).toEqual([
-      'appsettings.json', 'appsettings.Development.json', 'appsettings.secrets.json',
+      'envHost', 'appsettings.json', 'appsettings.Development.json', 'appsettings.secrets.json',
       'userSecrets', 'envOs', 'envProfile', 'commandLine',
     ]);
     const byId = Object.fromEntries(build.layers.map((l) => [l.id, l]));
@@ -65,7 +73,7 @@ describe('DotnetProvider.buildLayers', () => {
       .buildLayers(project('WebApp'), { profile: 'WebApp', environment: 'Development' });
     const sens = Object.fromEntries(build.layers.map((l) => [l.id, l.sensitive]));
     expect(sens).toEqual({
-      'appsettings.json': false, 'appsettings.Development.json': false, 'appsettings.secrets.json': true,
+      envHost: false, 'appsettings.json': false, 'appsettings.Development.json': false, 'appsettings.secrets.json': true,
       userSecrets: true, envOs: false, envProfile: false, commandLine: false,
     });
   });
@@ -188,5 +196,76 @@ describe('DotnetProvider.describe', () => {
     expect(d.mergeLabel).toBe('Simulated — default WebApplication.CreateBuilder order');
     expect(d.envVarSeparator).toBe('__');
     expect(d.watchGlobs).toEqual(['appsettings*.json']);
+  });
+});
+
+describe('DotnetProvider — folder-scoped settings', () => {
+  /** Entries of one layer as key/value pairs; undefined when the layer is absent. */
+  const pairs = (build: Awaited<ReturnType<DotnetProvider['buildLayers']>>, id: string): [string, string | null][] | undefined =>
+    build.layers.find((l) => l.id === id)?.entries.map((e) => [e.key, e.value]);
+
+  /**
+   * Validates the host layer as a real .NET 10 application loads it. Expected: `URLS` from `ASPNETCORE_URLS`, below
+   * appsettings.json, while the OS layer keeps the full name.
+   */
+  it('adds host variables without their prefix as the lowest layer', async () => {
+    const build = await make({}, { ASPNETCORE_URLS: 'http://env', ASPNETCORE_Logging__X: 'host' }).buildLayers(project('Worker'), { environment: 'Development' });
+    expect(build.layers.map((l) => [l.id, l.kind])).toEqual([['envHost', 'envHost'], ['appsettings.json', 'json'], ['envOs', 'envOs']]);
+    expect(pairs(build, 'envHost')).toEqual([['URLS', 'http://env'], ['Logging:X', 'host']]);
+    expect(pairs(build, 'envOs')).toContainEqual(['ASPNETCORE_URLS', 'http://env']);
+  });
+
+  /** Validates that the launch profile's value replaces the OS one, as it does in the process environment. */
+  it('lets the launch profile win over the OS in the host layer', async () => {
+    const build = await make({}, { ASPNETCORE_ENVIRONMENT: 'FromOs' }).buildLayers(project('WebApp'), { profile: 'Staging', environment: 'Staging' });
+    expect(pairs(build, 'envHost')).toEqual([['ENVIRONMENT', 'Staging']]);
+  });
+
+  /** Validates that the host layer honors `osEnv.mode: none`. Expected: only the launch profile's variable remains. */
+  it('keeps hidden OS variables out of the host layer', async () => {
+    const build = await make({}, { ASPNETCORE_URLS: 'x' }, {}, { mode: 'none', include: [], exclude: [] })
+      .buildLayers(project('WebApp'), { profile: 'WebApp', environment: 'Development' });
+    expect(pairs(build, 'envHost')).toEqual([['ENVIRONMENT', 'Development']]);
+  });
+
+  /** Validates that removing the prefix does not expose a secret. Expected: the stripped key is still sensitive. */
+  it('masks a host variable whose stripped key matches a mask pattern', async () => {
+    const build = await make({}, { ASPNETCORE_Kestrel__Certificates__Default__Password: 'hunter2' }).buildLayers(project('Worker'), { environment: 'Development' });
+    const entry = mergeLayers(build.layers, [...DEFAULT_MASK_PATTERNS]).find((e) => e.key === 'Kestrel:Certificates:Default:Password');
+    expect(entry).toMatchObject({ value: 'hunter2', sensitive: true });
+  });
+
+  /** Validates a mask pattern naming the full variable. Expected: the stripped copy of the same value is masked too. */
+  it('masks a host variable whose full name matches a mask pattern', async () => {
+    const build = await make({}, { ASPNETCORE_Foo: 'hunter2' }).buildLayers(project('Worker'), { environment: 'Development' });
+    expect(mergeLayers(build.layers, ['ASPNETCORE_Foo']).find((e) => e.key === 'Foo')).toMatchObject({ value: 'hunter2', sensitive: true });
+  });
+
+  /** Validates `hostEnvVars: false`. Expected: no host layer; the prefixed variable is still in the OS layer. */
+  it('omits the host layer when turned off', async () => {
+    const build = await make({}, { ASPNETCORE_URLS: 'x' }, { hostEnvVars: false }).buildLayers(project('Worker'), { environment: 'Development' });
+    expect(build.layers.map((l) => l.id)).toEqual(['appsettings.json', 'envOs']);
+  });
+
+  /** Validates `userSecrets: false`. Expected: no layer, no secrets or props file watched, and no "not found" message. */
+  it('ignores user secrets when turned off', async () => {
+    const off = { userSecrets: false };
+    const web = await make({ [SECRETS_PATH]: '{"A":"b"}' }, {}, off).buildLayers(project('WebApp'), { environment: 'Development' });
+    expect(web.layers.map((l) => l.id)).not.toContain('userSecrets');
+    expect(web.watchPaths).not.toContain(SECRETS_PATH);
+    expect((await make({}, {}, off).buildLayers(project('WebApp'), { environment: 'Development' })).diagnostics).toEqual([]);
+    const worker = await make({}, {}, off).buildLayers(project('Worker'), { environment: 'Development' });
+    expect(worker.watchPaths.filter((p) => p.endsWith('Directory.Build.props'))).toEqual([]);
+  });
+
+  /** Validates switch mappings on the profile's commandLineArgs, and that settings warnings reach the panel. */
+  it('applies switch mappings to the launch profile and reports settings warnings', async () => {
+    const launch = path.join(project('WebApp').dir, 'Properties', 'launchSettings.json');
+    const warning = { severity: 'warning' as const, message: 'bad mapping' };
+    const build = await make(
+      { [launch]: '{"profiles":{"P":{"commandLineArgs":"-f true"}}}' }, {}, { switchMappings: { '-f': 'Feature:Enabled' }, diagnostics: [warning] },
+    ).buildLayers(project('WebApp'), { profile: 'P', environment: 'Production' });
+    expect(pairs(build, 'commandLine')).toEqual([['Feature:Enabled', 'true']]);
+    expect(build.diagnostics).toEqual([warning]);
   });
 });

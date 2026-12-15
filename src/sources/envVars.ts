@@ -13,6 +13,19 @@ export function envVarEntries(vars: Record<string, string>): LayerEntry[] {
 }
 
 /**
+ * Reads the variables the .NET host loads with their prefix removed: `ASPNETCORE_` ones, then `DOTNET_` ones, so the
+ * latter win. Prefixes match in any case. A name continuing with `_` (`ASPNETCORE__X`) is not a host variable.
+ * @param vars Variable names and values.
+ * @returns One entry per host variable, lowest priority first, referring to the key of its full name so that masking
+ * one masks both.
+ */
+export function hostEnvVarEntries(vars: Record<string, string>): LayerEntry[] {
+  return [/^ASPNETCORE_(?=.)/i, /^DOTNET_(?=.)/i].flatMap((prefix) =>
+    envVarEntries(vars).filter((e) => prefix.test(e.key)).map((e) => ({ ...e, key: e.key.replace(prefix, ''), references: [e.key] })),
+  );
+}
+
+/**
  * Narrows OS environment variables to those relevant to the configuration: variables whose
  * first key segment (case-insensitive) is a known top-level key, plus `ASPNETCORE_*` and
  * `DOTNET_*` variables (case-insensitive prefix).
