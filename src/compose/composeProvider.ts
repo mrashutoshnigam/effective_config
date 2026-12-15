@@ -10,6 +10,7 @@ import {
   PRIMARY_COMPOSE_FILES,
   activeProfiles,
   envFileDir,
+  inheritedEntry,
   interpolatedEntry,
   listComposeEnvFiles,
   outsideWorkspaceNotes,
@@ -197,7 +198,7 @@ export class ComposeProvider implements ConfigProvider {
       kind: 'composeEnvironment',
       sensitive: false,
       filePath,
-      entries: this.environmentEntries(items, loaded.scope.vars, environmentDiagnostics).filter(kept),
+      entries: this.environmentEntries(items, loaded.scope, environmentDiagnostics).filter(kept),
     }));
     // compose-go's `resolveEnvironment` (types/project.go) interpolates env_file values with the project
     // environment first, then the service's resolved `environment`, and its parser falls back to one vars
@@ -253,7 +254,7 @@ export class ComposeProvider implements ConfigProvider {
       diagnostics.push({ severity: ref.required ? 'error' : 'info', message: `env file not found: ${label}`, location: ref.location });
       return undefined;
     }
-    const { entries, diagnostics: problems } = readComposeEnvFile(text, ref.path, scope, parsed);
+    const { entries, diagnostics: problems } = readComposeEnvFile(text, ref.path, scope, parsed, loaded.scope.expandedFrom);
     diagnostics.push(...problems);
     return { id: `composeEnvFile:${index}`, label, kind: 'composeEnvFile', sensitive: false, filePath: ref.path, entries };
   }
@@ -294,20 +295,19 @@ export class ComposeProvider implements ConfigProvider {
    * @param diagnostics Receives an info per variable left unset.
    * @returns The layer entries.
    */
-  private environmentEntries(items: EnvironmentItem[], scope: VarMap, diagnostics: Diagnostic[]): LayerEntry[] {
+  private environmentEntries(items: EnvironmentItem[], { vars, expandedFrom }: ComposeScope, diagnostics: Diagnostic[]): LayerEntry[] {
     const entries: LayerEntry[] = [];
     for (const item of items) {
       if (item.raw === null) {
-        const value = scope.get(item.name);
+        const value = vars.get(item.name);
         if (value === undefined) {
           diagnostics.push({ severity: 'info', message: `${item.name} is not set in the shell or the env file; Compose leaves it unset`, location: item.location });
         } else {
-          // No reference: the value is read under the entry's own name, which masking already matches.
-          entries.push({ key: item.name, value, location: item.location });
+          entries.push(inheritedEntry(item.name, value, item.location, expandedFrom));
         }
         continue;
       }
-      entries.push(interpolatedEntry(item.name, interpolate(item.raw, (n) => scope.get(n)), item.location));
+      entries.push(interpolatedEntry(item.name, interpolate(item.raw, (n) => vars.get(n)), item.location, expandedFrom));
     }
     return entries;
   }
