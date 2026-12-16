@@ -1,8 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import { parseJsonLayer } from '../../src/sources/jsonLayer';
+import { lineLocator, parseJsonLayer } from '../../src/sources/jsonLayer';
 
 const SAMPLE = '{ // c\n "A": { "B": true, "N": null, "X": 1.50, "Arr": ["x","y"], "E": {} }, }';
 const pairs = (text: string) => parseJsonLayer(text, 'f.json').entries.map((e) => [e.key, e.value]);
+
+describe('lineLocator', () => {
+  /**
+   * Validates the edges of the line index. Expected: a line break belongs to the line it ends, the next offset starts
+   * a new line, empty lines count, and the end of the text is on the last line.
+   */
+  it('finds the line and column of every offset', () => {
+    const locate = lineLocator('ab\n\nc', '/f');
+    expect([0, 2, 3, 4, 5].map(locate)).toEqual([[0, 0], [0, 2], [1, 0], [2, 0], [2, 1]].map(([line, column]) => ({ filePath: '/f', line, column })));
+  });
+});
 
 describe('parseJsonLayer', () => {
   it('flattens objects, arrays and scalars with .NET value conversion — true→True, null→"", number raw, empty object→null', () => {
