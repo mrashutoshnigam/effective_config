@@ -25,7 +25,7 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 - **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation. Spring Boot: the 2.4+ config data order, then OS environment and the launch configuration. Helm: `values.yaml` → `-f` files → `--set`, with Helm's list-replace rule. Kubernetes: `envFrom` → `env`, as the kubelet builds a container's environment. Laravel: `.env` or `.env.{APP_ENV}` instead. Rails: the dotenv-rails order. Viper: config file → overlay → env → flags. config-rs: config files → `APP__` variables.
 - **Launch profiles.** Reads `launchSettings.json` (.NET) and `.vscode/launch.json` (Python and Java); the profile preselects the environment.
 - **Secrets stay hidden.** Values from secret layers or matching a mask pattern are masked and never sent to the webview until you reveal them one at a time. Values expanded from a secret stay masked too.
-- **Copy & export.** Copy a value, key path, or env-var name. Export the merged result as nested JSON or flat `KEY=value`.
+- **Copy & export.** Copy a value, key path, or env-var name. Export the merged result as nested JSON, flat JSON keyed by full path (`{"Logging:LogLevel:Default": "Warning"}`) or `KEY=value`.
 - **Auto-refresh.** The panel updates when any source file changes, keeping your expanded and revealed state.
 
 ## Open the panel
@@ -215,6 +215,11 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 | `effectiveConfig.rust.envPrefixSeparator` | `""` | Text between prefix and key; empty uses the separator when set, else `_`. Can be set per folder. |
 | `effectiveConfig.rust.envSeparator` | `"__"` | Text splitting variable names into nested keys; empty keeps keys flat. Can be set per folder. |
 | `effectiveConfig.rust.environmentVariables` | `["RUN_MODE", "APP_ENV"]` | Variables, in order, that name the run mode. Can be set per folder. |
+| `effectiveConfig.export.defaultFormat` | `"json"` | Format the Export picker offers first, so Enter picks it: `json` (nested), `flat` (one JSON object keyed by full path) or `env` (`KEY=value`). Secrets stay masked unless you choose a "reveal all" entry. |
+| `effectiveConfig.refresh.debounceMs` | `200` | Milliseconds to wait after the last change of a watched file before the panel refreshes, from 0 to 10000. |
+| `effectiveConfig.watch.extraGlobs` | `[]` | Extra files whose changes refresh the panel, as globs relative to the project folder with `/` separators, e.g. `["config/**/*.ini"]`. They are watched, not read. Keep them narrow: `**/*` refreshes on every build output, and constant writes keep postponing the refresh. Can be set per folder. |
+
+An invalid `export`, `refresh` or `watch` value falls back to its default, and the panel shows a warning naming the setting.
 
 ### OS environment filtering
 
