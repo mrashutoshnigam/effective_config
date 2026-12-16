@@ -80,6 +80,8 @@ describe('Export and refresh settings (integration)', () => {
     fs.cpSync(path.join(FIXTURES, 'PyApp'), APP, { recursive: true });
     fs.mkdirSync(path.dirname(EXTRA));
     fs.writeFileSync(EXTRA, '0');
+    // The created files are reported a moment later; a panel opened before that would refresh once more.
+    await delay(1000);
     await vscode.commands.executeCommand('effectiveConfig.show', vscode.Uri.file(path.join(APP, '.env')));
     for (let i = 0; i < 100 && api.getPanelState()?.projectId !== path.join(APP, 'pyproject.toml'); i++) {
       await delay(100);
