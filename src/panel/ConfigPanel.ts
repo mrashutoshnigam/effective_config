@@ -8,15 +8,12 @@ import { ECOSYSTEMS } from '../hostEcosystems';
 import type { ExportFormat } from '../engine/export';
 import { currentSettings, settingsSource } from '../hostServices';
 import type { ProjectInfo } from '../provider';
-import { maskPatternsFor } from '../settings';
+import { maskPatternsFor, type Settings } from '../settings';
 import { nodeFileSystem } from '../sources/fileSystem';
 import { exportChoices } from './actions';
 import { isWebviewMessage, type HostMessage, type ViewState, type WebviewMessage } from './messages';
 import { PanelSession } from './session';
 import { watchTargetKey, watchTargetsFor, type WatchTarget } from './watchTargets';
-
-/** Delay in milliseconds before a file change triggers a re-render. */
-const REFRESH_DEBOUNCE_MS = 200;
 
 /** The view type of the configuration webview panel. */
 const VIEW_TYPE = 'effectiveConfig';
@@ -73,6 +70,7 @@ export class ConfigPanel {
         const s = currentSettings();
         return { global: s.defaultEnvironment, perProject: s.defaultEnvironmentByProject };
       },
+      settingsDiagnostics: (p) => currentSettings(vscode.Uri.file(p.dir)).diagnostics,
     });
     const distUri = vscode.Uri.joinPath(context.extensionUri, 'dist');
     this.panel = vscode.window.createWebviewPanel(
@@ -172,6 +170,11 @@ export class ConfigPanel {
     return `Effective Config: ${project.name}`;
   }
 
+  /** Current settings as they apply to the shown project's folder. */
+  private get settings(): Settings {
+    return currentSettings(vscode.Uri.file(this.session.project.dir));
+  }
+
   /** Builds the full HTML document of the webview. */
   private buildHtml(distUri: vscode.Uri): string {
     const webview = this.panel.webview;
@@ -240,7 +243,7 @@ export class ConfigPanel {
 
   /** Lets the user pick an export format via a quick pick, then runs the export. */
   private async exportMenu(): Promise<void> {
-    const picked = await vscode.window.showQuickPick(exportChoices('json'), { placeHolder: 'Export merged configuration as...' });
+    const picked = await vscode.window.showQuickPick(exportChoices(this.settings.export.defaultFormat), { placeHolder: 'Export merged configuration as...' });
     if (picked) {
       await this.export(picked.format, picked.revealAll);
     }
@@ -280,7 +283,7 @@ export class ConfigPanel {
       if (!this.disposed) {
         void this.render();
       }
-    }, REFRESH_DEBOUNCE_MS);
+    }, this.settings.refresh.debounceMs);
   }
 
   /**
@@ -289,7 +292,7 @@ export class ConfigPanel {
    */
   private syncWatchers(paths: string[]): void {
     const targets: WatchTarget[] = watchTargetsFor(paths, isDirectory);
-    for (const pattern of this.session.watchGlobs) {
+    for (const pattern of new Set([...this.session.watchGlobs, ...this.settings.watch.extraGlobs])) {
       targets.push({ base: this.session.project.dir, pattern });
     }
     const next = new Set(targets.map(watchTargetKey));

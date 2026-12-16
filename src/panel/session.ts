@@ -23,6 +23,8 @@ export interface SessionDeps {
   tag?(project: ProjectInfo): string;
   /** Configured default environments (global and per project name); none when omitted. */
   defaultEnvironments?(): { global: string; perProject: Record<string, string> };
+  /** Warnings about invalid settings, shown after the provider's diagnostics; none when omitted. */
+  settingsDiagnostics?(project: ProjectInfo): Diagnostic[];
 }
 
 /** Result of {@link PanelSession.render}. */
@@ -103,6 +105,7 @@ export class PanelSession {
     // A select() may switch projects while this render awaits; the mask patterns must match the layers.
     const project = this.current;
     const projects = this.all.map((p) => ({ id: p.id, name: p.name, kind: p.kind, tag: this.tagOf(p) }));
+    const settingsDiagnostics = this.deps.settingsDiagnostics?.(project) ?? [];
     let state: ViewState;
     let locations = new Map<string, SourceLocation>();
     let entries: MergedEntry[] = [];
@@ -127,7 +130,7 @@ export class PanelSession {
         environments: description.environments,
         environment: this.selection.environment,
         root,
-        diagnostics: build.diagnostics,
+        diagnostics: [...build.diagnostics, ...settingsDiagnostics],
         label: description.mergeLabel,
       };
     } catch (err) {
@@ -146,7 +149,7 @@ export class PanelSession {
         environments: [this.selection.environment],
         environment: this.selection.environment,
         root: emptyRoot(),
-        diagnostics: [diagnostic],
+        diagnostics: [diagnostic, ...settingsDiagnostics],
         label: this.description?.mergeLabel ?? '',
       };
     }
