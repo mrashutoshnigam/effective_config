@@ -90,6 +90,19 @@ describe('PanelSession.render', () => {
     expect(r.watchPaths).toBeUndefined();
   });
 
+  /** Validates that setting warnings follow the provider's diagnostics, and still show when reading fails. */
+  it('adds the settings diagnostics to the state, also when the provider fails', async () => {
+    const warning = { severity: 'warning' as const, message: 'bad setting' };
+    const render = async (provider: ConfigProvider) => {
+      const a = project('a');
+      const s = new PanelSession(a, [a], { createProvider: () => provider, maskPatterns: () => [], settingsDiagnostics: () => [warning] });
+      return (await s.render()).state.diagnostics;
+    };
+    expect(await render(new FakeProvider([]))).toEqual([{ severity: 'info', message: 'note' }, warning]);
+    const failing: ConfigProvider = { async describe() { throw new Error('boom'); }, buildLayers: async () => { throw new Error('unused'); } };
+    expect(await render(failing)).toEqual([{ severity: 'error', message: 'Failed to read configuration: boom' }, warning]);
+  });
+
   it('marks an overtaken render stale — only the newest render wins', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });

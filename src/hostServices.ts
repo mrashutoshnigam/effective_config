@@ -25,9 +25,13 @@ export function settingsSource(scope?: vscode.Uri): SettingsSource {
   return { get: <T>(key: string) => section.get<T>(key) };
 }
 
-/** Reads the current extension settings with defaults applied. */
-export function currentSettings(): Settings {
-  return readSettings(settingsSource());
+/**
+ * Reads the current extension settings with defaults applied.
+ * @param scope Resource whose folder settings apply, for settings with `resource` scope; omitted, the
+ * workspace values are read.
+ */
+export function currentSettings(scope?: vscode.Uri): Settings {
+  return readSettings(settingsSource(scope));
 }
 
 /**

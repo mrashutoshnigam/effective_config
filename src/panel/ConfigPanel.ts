@@ -5,27 +5,18 @@ import * as vscode from 'vscode';
 import { withCustomLayers } from '../customLayers/customLayers';
 import { createProvider, projectTag } from '../ecosystem';
 import { ECOSYSTEMS } from '../hostEcosystems';
+import type { ExportFormat } from '../engine/export';
 import { currentSettings, settingsSource } from '../hostServices';
 import type { ProjectInfo } from '../provider';
-import { maskPatternsFor } from '../settings';
+import { maskPatternsFor, type Settings } from '../settings';
 import { nodeFileSystem } from '../sources/fileSystem';
+import { exportChoices } from './actions';
 import { isWebviewMessage, type HostMessage, type ViewState, type WebviewMessage } from './messages';
 import { PanelSession } from './session';
 import { watchTargetKey, watchTargetsFor, type WatchTarget } from './watchTargets';
 
-/** Delay in milliseconds before a file change triggers a re-render. */
-const REFRESH_DEBOUNCE_MS = 200;
-
 /** The view type of the configuration webview panel. */
 const VIEW_TYPE = 'effectiveConfig';
-
-/** The export choices offered by the Export quick pick. */
-const EXPORT_CHOICES: { label: string; format: 'json' | 'env'; revealAll: boolean }[] = [
-  { label: 'JSON', format: 'json', revealAll: false },
-  { label: 'KEY=value', format: 'env', revealAll: false },
-  { label: 'JSON (reveal all)', format: 'json', revealAll: true },
-  { label: 'KEY=value (reveal all)', format: 'env', revealAll: true },
-];
 
 /** Returns true when `dir` is an existing directory. */
 function isDirectory(dir: string): boolean {
@@ -79,6 +70,7 @@ export class ConfigPanel {
         const s = currentSettings();
         return { global: s.defaultEnvironment, perProject: s.defaultEnvironmentByProject };
       },
+      settingsDiagnostics: (p) => currentSettings(vscode.Uri.file(p.dir)).diagnostics,
     });
     const distUri = vscode.Uri.joinPath(context.extensionUri, 'dist');
     this.panel = vscode.window.createWebviewPanel(
@@ -178,6 +170,11 @@ export class ConfigPanel {
     return `Effective Config: ${project.name}`;
   }
 
+  /** Current settings as they apply to the shown project's folder. */
+  private get settings(): Settings {
+    return currentSettings(vscode.Uri.file(this.session.project.dir));
+  }
+
   /** Builds the full HTML document of the webview. */
   private buildHtml(distUri: vscode.Uri): string {
     const webview = this.panel.webview;
@@ -246,14 +243,14 @@ export class ConfigPanel {
 
   /** Lets the user pick an export format via a quick pick, then runs the export. */
   private async exportMenu(): Promise<void> {
-    const picked = await vscode.window.showQuickPick(EXPORT_CHOICES, { placeHolder: 'Export merged configuration as...' });
+    const picked = await vscode.window.showQuickPick(exportChoices(this.settings.export.defaultFormat), { placeHolder: 'Export merged configuration as...' });
     if (picked) {
       await this.export(picked.format, picked.revealAll);
     }
   }
 
   /** Exports the merged configuration into an untitled document; revealing secrets needs confirmation. */
-  private async export(format: 'json' | 'env', revealAll: boolean): Promise<void> {
+  private async export(format: ExportFormat, revealAll: boolean): Promise<void> {
     if (revealAll) {
       const choice = await vscode.window.showWarningMessage('Export will include secret values in plain text.', { modal: true }, 'Export');
       if (choice !== 'Export') {
@@ -261,7 +258,7 @@ export class ConfigPanel {
       }
     }
     const content = this.session.exportContent(format, revealAll);
-    const doc = await vscode.workspace.openTextDocument({ content, language: format === 'json' ? 'json' : 'properties' });
+    const doc = await vscode.workspace.openTextDocument({ content, language: format === 'env' ? 'properties' : 'json' });
     await vscode.window.showTextDocument(doc, { preview: false });
   }
 
@@ -286,7 +283,7 @@ export class ConfigPanel {
       if (!this.disposed) {
         void this.render();
       }
-    }, REFRESH_DEBOUNCE_MS);
+    }, this.settings.refresh.debounceMs);
   }
 
   /**
@@ -295,7 +292,7 @@ export class ConfigPanel {
    */
   private syncWatchers(paths: string[]): void {
     const targets: WatchTarget[] = watchTargetsFor(paths, isDirectory);
-    for (const pattern of this.session.watchGlobs) {
+    for (const pattern of new Set([...this.session.watchGlobs, ...this.settings.watch.extraGlobs])) {
       targets.push({ base: this.session.project.dir, pattern });
     }
     const next = new Set(targets.map(watchTargetKey));

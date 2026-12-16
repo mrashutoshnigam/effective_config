@@ -16,6 +16,7 @@ describe('isWebviewMessage', () => {
     { type: 'copy', path: 'A', what: 'envVarName' },
     { type: 'export', format: 'json', revealAll: false },
     { type: 'export', format: 'env', revealAll: true },
+    { type: 'export', format: 'flat', revealAll: false },
   ];
 
   it.each(valid)('accepts a well-formed message %j', (message) => {

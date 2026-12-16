@@ -1,6 +1,12 @@
 import type { ConfigNode, KeyStyle, MergedEntry } from './types';
-import { formatEnvVarName } from './keys';
+import { formatEnvVarName, formatKeyPath } from './keys';
 import { buildTree } from './tree';
+
+/** The export formats: nested JSON, flat JSON keyed by full key path, and `NAME=value` lines. */
+export const EXPORT_FORMATS = ['json', 'flat', 'env'] as const;
+
+/** A format the merged configuration can be exported in. */
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 /** True when the node's children are numeric segments forming exactly 0..n-1 (in sorted order). */
 function isDenseArray(node: ConfigNode): boolean {
@@ -38,6 +44,19 @@ function nodeToJson(node: ConfigNode, valueOf: (e: MergedEntry) => string | null
 export function toNestedJson(entries: MergedEntry[], valueOf: (e: MergedEntry) => string | null): string {
   const root = buildTree(entries);
   return JSON.stringify(nodeToJson(root, valueOf), null, 2);
+}
+
+/**
+ * Exports merged entries as one flat JSON object (2-space indent) keyed by full key path.
+ * Entries with a `null` value (empty sections) are skipped.
+ * @param entries Merged entries.
+ * @param valueOf Supplies the value to emit for an entry (e.g. applies masking).
+ * @param style Optional key style of the paths.
+ * @returns The JSON text.
+ */
+export function toFlatJson(entries: MergedEntry[], valueOf: (e: MergedEntry) => string | null, style?: KeyStyle): string {
+  const pairs = entries.filter((e) => e.value !== null).map((e) => [formatKeyPath(e.key, style), valueOf(e)]);
+  return JSON.stringify(Object.fromEntries(pairs), null, 2);
 }
 
 /**

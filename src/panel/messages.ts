@@ -1,3 +1,4 @@
+import { EXPORT_FORMATS, type ExportFormat } from '../engine/export';
 import type { Diagnostic, NodeFlag } from '../engine/types';
 
 /** A node of the tree sent to the webview. Raw secret values are never included while masked. */
@@ -59,7 +60,7 @@ export type WebviewMessage =
   | { type: 'openSource'; locationId: string }
   | { type: 'copy'; path: string; what: 'value' | 'keyPath' | 'envVarName' }
   | { type: 'exportMenu' }
-  | { type: 'export'; format: 'json' | 'env'; revealAll: boolean }
+  | { type: 'export'; format: ExportFormat; revealAll: boolean }
   | { type: 'refresh' };
 
 /** Checks one message body (already known to be an object) for its type. */
@@ -80,7 +81,7 @@ const VALIDATORS: { [K in WebviewMessage['type']]: Validator } = {
   reveal: (m) => typeof m.path === 'string' && typeof m.revealed === 'boolean',
   openSource: (m) => typeof m.locationId === 'string',
   copy: (m) => typeof m.path === 'string' && (m.what === 'value' || m.what === 'keyPath' || m.what === 'envVarName'),
-  export: (m) => (m.format === 'json' || m.format === 'env') && typeof m.revealAll === 'boolean',
+  export: (m) => EXPORT_FORMATS.includes(m.format as ExportFormat) && typeof m.revealAll === 'boolean',
 };
 
 /** The message types of the webview-to-host protocol. */

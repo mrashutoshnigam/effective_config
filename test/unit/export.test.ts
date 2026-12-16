@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toNestedJson, toEnvLines } from '../../src/engine/export';
+import { toFlatJson, toNestedJson, toEnvLines } from '../../src/engine/export';
 import type { MergedEntry } from '../../src/engine/types';
 
 /** Builds a MergedEntry with the given key and value. */
@@ -59,6 +59,29 @@ describe('toNestedJson', () => {
 
   it('empty entry list yields an empty object', () => {
     expect(toNestedJson([], val)).toBe('{}');
+  });
+});
+
+describe('toFlatJson', () => {
+  /** Validates the shape: one object whose keys are the whole key paths, array items included, indented by 2. */
+  it('keeps every key path whole — A:0 and B:C stay single keys', () => {
+    expect(toFlatJson([E('A:0', 'x'), E('B:C', 'z')], val)).toBe('{\n  "A:0": "x",\n  "B:C": "z"\n}');
+  });
+
+  /** Validates that keys are written as the ecosystem writes them: Spring paths use dots and brackets. */
+  it('formats keys in the key style — my:list:0 becomes my.list[0]', () => {
+    expect(JSON.parse(toFlatJson([E('my:list:0', 'x')], val, 'spring'))).toEqual({ 'my.list[0]': 'x' });
+  });
+
+  /** Validates that an empty section, which has no value, is left out, and that nothing to export gives `{}`. */
+  it('skips entries with null value (empty sections)', () => {
+    expect(JSON.parse(toFlatJson([E('A', null), E('B', '2')], val))).toEqual({ B: '2' });
+    expect(toFlatJson([], val)).toBe('{}');
+  });
+
+  /** Validates that a key named like an object internal is exported like any other instead of vanishing. */
+  it('keeps a key named __proto__', () => {
+    expect(toFlatJson([E('__proto__', 'x')], val)).toBe('{\n  "__proto__": "x"\n}');
   });
 });
 

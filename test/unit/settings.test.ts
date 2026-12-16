@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { DEFAULT_SETTINGS, maskPatternsFor, pythonMarkerGlob, readSettings, type SettingsSource } from '../../src/settings';
+import { EXPORT_FORMATS } from '../../src/engine/export';
+import { DEFAULT_SETTINGS, MAX_DEBOUNCE_MS, maskPatternsFor, pythonMarkerGlob, readSettings, type SettingsSource } from '../../src/settings';
 import { PYTHON_MARKERS } from '../../src/python/projectDiscovery';
 
 /** Builds a settings source over a plain key → value map (keys relative to the `effectiveConfig` section). */
@@ -41,7 +42,54 @@ describe('readSettings', () => {
       defaultEnvironmentByProject: {},
       dotnet: { jsonLayers: ['a.json'] },
       python: { envFiles: ['.env'], fileOverridesOs: true, envPrefixes: ['APP_'], nestedDelimiter: '.', environmentVariables: ['MODE'] },
+      export: { defaultFormat: 'json' },
+      refresh: { debounceMs: 200 },
+      watch: { extraGlobs: [] },
+      diagnostics: [],
     });
+  });
+
+  /** Validates that the export, refresh and watch settings are read into their place without a warning. */
+  it('reads the export, refresh and watch settings', () => {
+    const s = readSettings(source({ 'export.defaultFormat': 'flat', 'refresh.debounceMs': 500, 'watch.extraGlobs': ['config/**/*.ini', '.tool-versions'] }));
+    expect(s.export.defaultFormat).toBe('flat');
+    expect(s.refresh.debounceMs).toBe(500);
+    expect(s.watch.extraGlobs).toEqual(['config/**/*.ini', '.tool-versions']);
+    expect(s.diagnostics).toEqual([]);
+  });
+
+  /** Validates that both ends of the allowed delay range are accepted as they are. */
+  it.each([0, MAX_DEBOUNCE_MS])('accepts the delay limit %d', (ms) => {
+    const s = readSettings(source({ 'refresh.debounceMs': ms }));
+    expect(s.refresh.debounceMs).toBe(ms);
+    expect(s.diagnostics).toEqual([]);
+  });
+
+  /** Validates that an unusable value gives the default plus exactly one warning naming the setting. */
+  it.each([
+    ['export.defaultFormat', 'xml'],
+    ['export.defaultFormat', 1],
+    ['export.defaultFormat', null],
+    ['refresh.debounceMs', -1],
+    ['refresh.debounceMs', 1.5],
+    ['refresh.debounceMs', MAX_DEBOUNCE_MS + 1],
+    ['refresh.debounceMs', NaN],
+    ['refresh.debounceMs', '200'],
+    ['watch.extraGlobs', 'a.ini'],
+    ['watch.extraGlobs', { a: 1 }],
+  ])('falls back to the default with a warning for %s = %j', (key, value) => {
+    const { diagnostics, ...rest } = readSettings(source({ [key]: value }));
+    const { diagnostics: _none, ...defaults } = DEFAULT_SETTINGS;
+    expect(rest).toEqual(defaults);
+    expect(diagnostics).toEqual([{ severity: 'warning', message: expect.stringContaining(`effectiveConfig.${key}`) }]);
+  });
+
+  /** Validates that globs VS Code can never match are dropped with one warning each, and the good ones are kept. */
+  it('drops only the invalid extra globs, one warning each', () => {
+    const bad = ['', '  ', 5, '/etc/app.ini', 'C:/app.ini', 'conf\\a.ini', '../shared/*.ini', 'a/../b', './a.ini', '{../a,b}'];
+    const s = readSettings(source({ 'watch.extraGlobs': ['a.ini', ...bad, '..data/*.ini', '**/*.conf'] }));
+    expect(s.watch.extraGlobs).toEqual(['a.ini', '..data/*.ini', '**/*.conf']);
+    expect(s.diagnostics.map((d) => d.message.match(/extraGlobs\[(\d+)\]/)?.[1])).toEqual(bad.map((_, i) => String(i + 1)));
   });
 
   /** Validates the discovery and default-environment settings are read into their place and bad values are dropped. */
@@ -75,7 +123,7 @@ describe('readSettings', () => {
 
 describe('package.json contribution defaults', () => {
   const manifest = JSON.parse(readFileSync(path.join(__dirname, '../../package.json'), 'utf8')) as {
-    contributes: { configuration: { properties: Record<string, { default: unknown }> } };
+    contributes: { configuration: { properties: Record<string, { default: unknown; enum?: unknown; minimum?: number; maximum?: number; scope?: string }> } };
   };
   const declared = (key: string): unknown => manifest.contributes.configuration.properties[`effectiveConfig.${key}`]?.default;
 
@@ -97,6 +145,17 @@ describe('package.json contribution defaults', () => {
     expect(declared('python.envPrefixes')).toEqual(DEFAULT_SETTINGS.python.envPrefixes);
     expect(declared('python.nestedDelimiter')).toEqual(DEFAULT_SETTINGS.python.nestedDelimiter);
     expect(declared('python.environmentVariables')).toEqual(DEFAULT_SETTINGS.python.environmentVariables);
+    expect(declared('export.defaultFormat')).toEqual(DEFAULT_SETTINGS.export.defaultFormat);
+    expect(declared('refresh.debounceMs')).toEqual(DEFAULT_SETTINGS.refresh.debounceMs);
+    expect(declared('watch.extraGlobs')).toEqual(DEFAULT_SETTINGS.watch.extraGlobs);
+  });
+
+  /** Validates that the settings editor accepts exactly the formats and delays the code accepts. */
+  it('declares the limits the code enforces', () => {
+    const properties = manifest.contributes.configuration.properties;
+    expect(properties['effectiveConfig.export.defaultFormat'].enum).toEqual([...EXPORT_FORMATS]);
+    expect(properties['effectiveConfig.refresh.debounceMs']).toMatchObject({ type: 'integer', minimum: 0, maximum: MAX_DEBOUNCE_MS });
+    expect(properties['effectiveConfig.watch.extraGlobs'].scope).toBe('resource');
   });
 
   it('declares every setting the code reads', () => {
@@ -127,12 +186,15 @@ describe('package.json contribution defaults', () => {
       'effectiveConfig.python.envPrefixes',
       'effectiveConfig.python.fileOverridesOs',
       'effectiveConfig.python.nestedDelimiter',
+      'effectiveConfig.export.defaultFormat',
+      'effectiveConfig.refresh.debounceMs',
       'effectiveConfig.rust.configFiles',
       'effectiveConfig.rust.envPrefix',
       'effectiveConfig.rust.envPrefixSeparator',
       'effectiveConfig.rust.envSeparator',
       'effectiveConfig.rust.environmentVariables',
       'effectiveConfig.unmaskPatterns',
+      'effectiveConfig.watch.extraGlobs',
     ].sort());
   });
 });
