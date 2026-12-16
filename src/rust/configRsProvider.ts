@@ -2,7 +2,6 @@ import * as path from 'node:path';
 import { normalizeKey } from '../engine/keys';
 import type { Diagnostic, LayerEntry } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
-import { isSecretPattern } from '../sources/fileLayers';
 import type { FileSystem } from '../sources/fileSystem';
 import { structuredValuesSource } from '../sources/structuredFiles';
 import { applyReplaceMerge, type ValueShape, type ValuesSource } from '../sources/structuredValues';
@@ -145,7 +144,7 @@ export class ConfigRsProvider implements ConfigProvider {
       const label = path.relative(project.dir, resolved.file).replace(/\\/g, '/');
       const read = structuredValuesSource({ id: `configRsFile:${sources.length}`, label, kind: 'configRsFile', filePath: resolved.file }, text);
       diagnostics.push(...read.diagnostics);
-      sources.push({ ...read.source, layer: { ...read.source.layer, sensitive: isSecretPattern(label) } });
+      sources.push(read.source);
     }
     const env = this.environmentSource();
     if (env.layer.entries.length > 0) {
