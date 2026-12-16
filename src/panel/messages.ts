@@ -1,5 +1,6 @@
 import type { DiffStatus } from '../engine/diff';
 import { EXPORT_FORMATS, type ExportFormat } from '../engine/export';
+import type { GapKind } from '../engine/gaps';
 import type { Diagnostic, NodeFlag } from '../engine/types';
 
 /** A node of the tree sent to the webview. Raw secret values are never included while masked. */
@@ -66,6 +67,30 @@ export interface ComparisonState {
   failed: boolean;
 }
 
+/** A key of the gap report. Never carries a value. */
+export interface GapRow {
+  /** Why the key is a gap. */
+  kind: GapKind;
+  /** Full `:`-separated path. */
+  path: string;
+  /** The one environment that sets the key, for `single`. */
+  environment?: string;
+  /** Label of the source declaring or setting the key. */
+  layerLabel: string;
+  /** Id of the source position, when known. */
+  locationId?: string;
+}
+
+/** The gap report of the shown project. */
+export interface GapReport {
+  /** Name of the file declaring keys; absent when the project has none. */
+  template?: string;
+  /** The environments that were compared. */
+  environments: string[];
+  /** The gaps, grouped by kind. */
+  rows: GapRow[];
+}
+
 /** The complete view state the host posts to the webview. */
 export interface ViewState {
   /** Projects that can be switched to. */
@@ -88,6 +113,8 @@ export interface ViewState {
   label: string;
   /** The comparison with another selection; absent while comparing is off. */
   comparison?: ComparisonState;
+  /** The gap report; absent while it is closed. Never present together with a comparison. */
+  gaps?: GapReport;
 }
 
 /** Messages from the host to the webview. */
@@ -114,7 +141,8 @@ export type WebviewMessage =
   | { type: 'exportMenu' }
   | { type: 'export'; format: ExportFormat; revealAll: boolean }
   | { type: 'refresh' }
-  | { type: 'compare'; target: CompareTarget | null };
+  | { type: 'compare'; target: CompareTarget | null }
+  | { type: 'gaps'; open: boolean };
 
 /** Checks one message body (already known to be an object) for its type. */
 type Validator = (m: Record<string, unknown>) => boolean;
@@ -145,6 +173,7 @@ const VALIDATORS: { [K in WebviewMessage['type']]: Validator } = {
   copy: (m) => typeof m.path === 'string' && (m.what === 'value' || m.what === 'keyPath' || m.what === 'envVarName'),
   export: (m) => EXPORT_FORMATS.includes(m.format as ExportFormat) && typeof m.revealAll === 'boolean',
   compare: (m) => isCompareTarget(m.target),
+  gaps: (m) => typeof m.open === 'boolean',
 };
 
 /** The message types of the webview-to-host protocol. */

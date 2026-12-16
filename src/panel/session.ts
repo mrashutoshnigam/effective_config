@@ -1,4 +1,5 @@
 import { diffEntries } from '../engine/diff';
+import { singleEnvironmentGaps, templateGaps, type EnvironmentResult } from '../engine/gaps';
 import { normalizeKey } from '../engine/keys';
 import type { ExportFormat } from '../engine/export';
 import type { MaskOptions } from '../engine/mask';
@@ -8,9 +9,9 @@ import type { Diagnostic, MergedEntry, SourceLocation } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { applyDefaultEnvironment } from '../discovery';
 import { copyText, exportText } from './actions';
-import type { CompareTarget, ComparisonState, ViewNode, ViewState } from './messages';
+import type { CompareTarget, ViewNode, ViewState } from './messages';
 import { nextSelection, type SelectMessage } from './selection';
-import { RevealState, toDiffRows, toViewModel } from './viewModel';
+import { RevealState, toDiffRows, toGapRows, toViewModel } from './viewModel';
 
 /** What a {@link PanelSession} needs from its host; both are read on every use so setting changes apply immediately. */
 export interface SessionDeps {
@@ -47,13 +48,13 @@ export type SelectOutcome =
   | { kind: 'failed' }
   | { kind: 'redirect'; project: ProjectInfo };
 
-/** What {@link PanelSession} adds to a render while comparing. */
-interface ComparisonResult {
-  /** The comparison to show. */
-  state: ComparisonState;
-  /** Diagnostics of the compared side that the shown side does not have, naming the compared side. */
+/** What an open comparison or gap report adds to a render. */
+interface ExtraView {
+  /** The comparison or the report. */
+  state: Pick<ViewState, 'comparison' | 'gaps'>;
+  /** Problems met while reading the other environments. */
   diagnostics: Diagnostic[];
-  /** Watch paths of the compared side. */
+  /** Watch paths of the other environments. */
   watchPaths: string[];
 }
 
@@ -77,6 +78,7 @@ export class PanelSession {
   private selectionReady = false;
   private selection: Selection = { environment: 'Development' };
   private comparison?: Selection;
+  private gapsOpen = false;
   private description?: ProjectDescription;
   private entries: MergedEntry[] = [];
   private locations = new Map<string, SourceLocation>();
@@ -127,7 +129,7 @@ export class PanelSession {
     let locations = new Map<string, SourceLocation>();
     let entries: MergedEntry[] = [];
     let watchPaths: string[] | undefined;
-    const target = this.comparison;
+    const { comparison: target, gapsOpen } = this;
     try {
       const provider = this.deps.createProvider(project);
       const description = await this.describeProject(provider, project);
@@ -140,9 +142,14 @@ export class PanelSession {
       watchPaths = build.watchPaths;
       entries = this.merge(build, project);
       const root = toViewModel(buildTree(entries), this.reveals.current(entries), locations, `r${token}`);
-      const compared = target && (await this.compareWith(target, provider, project, entries, build, locations, `r${token}d`));
-      if (compared) {
-        watchPaths = [...new Set([...watchPaths, ...compared.watchPaths])];
+      let extra: ExtraView | undefined;
+      if (target) {
+        extra = await this.compareWith(target, provider, project, entries, build, locations, `r${token}d`);
+      } else if (gapsOpen) {
+        extra = await this.reportGaps(provider, project, description.environments, entries, locations, `r${token}g`);
+      }
+      if (extra) {
+        watchPaths = [...new Set([...watchPaths, ...extra.watchPaths])];
       }
       state = {
         projects,
@@ -152,9 +159,9 @@ export class PanelSession {
         environments: description.environments,
         environment: this.selection.environment,
         root,
-        diagnostics: [...build.diagnostics, ...(compared?.diagnostics ?? []), ...settingsDiagnostics],
+        diagnostics: [...build.diagnostics, ...(extra?.diagnostics ?? []), ...settingsDiagnostics],
         label: description.mergeLabel,
-        ...(compared ? { comparison: compared.state } : {}),
+        ...extra?.state,
       };
     } catch (err) {
       locations = new Map();
@@ -203,7 +210,7 @@ export class PanelSession {
     shown: LayerBuild,
     locations: Map<string, SourceLocation>,
     idPrefix: string,
-  ): Promise<ComparisonResult> {
+  ): Promise<ExtraView> {
     const name = target.profile === undefined ? target.environment : `${target.profile} / ${target.environment}`;
     const named = (d: Diagnostic): Diagnostic => ({ ...d, message: `${name}: ${d.message}` });
     const selection = { profile: target.profile, environment: target.environment };
@@ -212,17 +219,61 @@ export class PanelSession {
       const { entries: differing, unchanged } = diffEntries(entries, this.merge(build, project));
       const known = new Set(shown.diagnostics.map((d) => JSON.stringify(d)));
       return {
-        state: { ...selection, rows: toDiffRows(differing, locations, idPrefix), unchanged, failed: false },
+        state: { comparison: { ...selection, rows: toDiffRows(differing, locations, idPrefix), unchanged, failed: false } },
         diagnostics: build.diagnostics.filter((d) => !known.has(JSON.stringify(d))).map(named),
         watchPaths: build.watchPaths,
       };
     } catch (err) {
       return {
-        state: { ...selection, rows: [], unchanged: 0, failed: true },
+        state: { comparison: { ...selection, rows: [], unchanged: 0, failed: true } },
         diagnostics: [named({ severity: 'error', message: `Failed to read configuration: ${errorText(err)}` })],
         watchPaths: [],
       };
     }
+  }
+
+  /**
+   * Looks for gaps: declared keys the shown selection lacks, and keys only one environment has. Never throws:
+   * an environment or a template that cannot be read is reported and left out.
+   * @param provider Provider of the project.
+   * @param project The shown project.
+   * @param environments The environments to compare, each with the shown profile.
+   * @param entries Merged entries of the shown selection.
+   * @param locations Output map for the source locations of the rows.
+   * @param idPrefix Prefix of the location ids.
+   */
+  private async reportGaps(
+    provider: ConfigProvider,
+    project: ProjectInfo,
+    environments: string[],
+    entries: MergedEntry[],
+    locations: Map<string, SourceLocation>,
+    idPrefix: string,
+  ): Promise<ExtraView> {
+    const diagnostics: Diagnostic[] = [];
+    const watchPaths: string[] = [];
+    const { profile } = this.selection;
+    const results = await Promise.all(environments.map(async (environment): Promise<EnvironmentResult | undefined> => {
+      try {
+        const build = await provider.buildLayers(project, { profile, environment });
+        watchPaths.push(...build.watchPaths);
+        return { environment, entries: this.merge(build, project) };
+      } catch (err) {
+        diagnostics.push({ severity: 'error', message: `${environment}: Failed to read configuration: ${errorText(err)}` });
+        return undefined;
+      }
+    }));
+    const read = results.filter((r): r is EnvironmentResult => r !== undefined);
+    const template = await provider.readTemplate?.(project).catch((err: unknown) => {
+      diagnostics.push({ severity: 'error', message: `Failed to read the declared keys: ${errorText(err)}` });
+      return undefined;
+    });
+    const gaps = [...(template ? templateGaps(template, entries) : []), ...singleEnvironmentGaps(read)];
+    return {
+      state: { gaps: { template: template?.label, environments: read.map((r) => r.environment), rows: toGapRows(gaps, locations, idPrefix) } },
+      diagnostics,
+      watchPaths,
+    };
   }
 
   /** Merges the layers of a build with the mask rules of a project. */
@@ -231,11 +282,25 @@ export class PanelSession {
   }
 
   /**
-   * Starts, changes or ends the comparison; the next render applies it.
+   * Starts, changes or ends the comparison; the next render applies it. Starting one closes the gap report.
    * @param target What to change in the compared selection, which starts as the shown one; `null` ends it.
    */
   compare(target: CompareTarget | null): void {
     this.comparison = target === null ? undefined : nextSelection(this.comparison ?? this.selection, { type: 'select', ...target }, this.description);
+    if (target !== null) {
+      this.gapsOpen = false;
+    }
+  }
+
+  /**
+   * Opens or closes the gap report; the next render applies it. Opening it ends a comparison.
+   * @param open True to open the report.
+   */
+  showGaps(open: boolean): void {
+    this.gapsOpen = open;
+    if (open) {
+      this.comparison = undefined;
+    }
   }
 
   /**

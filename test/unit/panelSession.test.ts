@@ -480,3 +480,101 @@ describe('PanelSession comparison', () => {
     expect((await s.render()).state.comparison).toBeUndefined();
   });
 });
+
+describe('PanelSession gaps', () => {
+  /** Configuration per environment: `ProdSecret` exists in Production only; `Broken` cannot be read. */
+  const BY_ENVIRONMENT: Record<string, [string, string][]> = {
+    Development: [['Shared', 'shared-value']],
+    Production: [['Shared', 'shared-value'], ['ProdSecret', 'prod-secret-value']],
+  };
+
+  /** Builds a provider offering the given environments and declaring `Shared` and `Declared`; records its builds. */
+  const make = (environments = ['Development', 'Production'], built: Selection[] = []): ConfigProvider => ({
+    describe: async () => ({ ...DESCRIPTION, environments }),
+    buildLayers: async (_p, selection) => {
+      built.push(selection);
+      if (selection.environment === 'Broken') {
+        throw new Error('boom');
+      }
+      return { layers: [layer(selection.environment, BY_ENVIRONMENT[selection.environment] ?? [])], diagnostics: [], watchPaths: [`/${selection.environment}`] };
+    },
+    readTemplate: async () => ({
+      label: '.env.example', rule: 'missing',
+      entries: ['Shared', 'Declared'].map((key, line) => ({ key, value: null, location: { filePath: '/example', line, column: 0 } })),
+    }),
+  });
+
+  /** Validates that a closed report costs nothing: only the shown selection is built. */
+  it('is off by default and then builds one environment only', async () => {
+    const built: Selection[] = [];
+    expect((await session(make(undefined, built)).render()).state.gaps).toBeUndefined();
+    expect(built).toHaveLength(1);
+  });
+
+  /** Validates the report: a missing key and a single-environment key, each with a source that opens, and what was checked. */
+  it('lists missing keys and keys of one environment with their sources', async () => {
+    const built: Selection[] = [];
+    const s = session(make(undefined, built));
+    await s.render();
+    s.showGaps(true);
+    const { state, watchPaths } = await s.render();
+    expect(state.gaps).toMatchObject({ template: '.env.example', environments: ['Development', 'Production'] });
+    expect(state.gaps?.rows.map((r) => [r.kind, r.path, r.environment, r.layerLabel])).toEqual([
+      ['missing', 'Declared', undefined, '.env.example'],
+      ['single', 'ProdSecret', 'Production', 'Production'],
+    ]);
+    expect(state.gaps?.rows.map((r) => s.location(r.locationId!))).toEqual([
+      { filePath: '/example', line: 1, column: 0 },
+      { filePath: '/Production', line: 1, column: 0 },
+    ]);
+    expect([...watchPaths!].sort()).toEqual(['/Development', '/Production']);
+    expect(built.every((b) => b.profile === 'web')).toBe(true);
+  });
+
+  /** Validates that the report never carries a value, so a secret's name can be listed safely. */
+  it('contains no values', async () => {
+    const s = session(make());
+    s.showGaps(true);
+    expect(JSON.stringify((await s.render()).state.gaps)).not.toMatch(/-value/);
+  });
+
+  /** Validates that an unreadable environment is reported and not counted among the checked ones. */
+  it('reports an environment that cannot be read and leaves it out', async () => {
+    const s = session(make(['Development', 'Production', 'Broken']));
+    s.showGaps(true);
+    const { state } = await s.render();
+    expect(state.gaps?.environments).toEqual(['Development', 'Production']);
+    expect(state.diagnostics).toContainEqual({ severity: 'error', message: 'Broken: Failed to read configuration: boom' });
+    expect(find(state.root, 'Shared')).toBeDefined();
+  });
+
+  /** Validates that a provider without a template, or one that cannot be read, still gets the environment check. */
+  it('works without a template and reports one that cannot be read', async () => {
+    const plain: ConfigProvider = { ...make(), readTemplate: undefined };
+    const s = session(plain);
+    s.showGaps(true);
+    const { gaps } = (await s.render()).state;
+    expect(gaps?.template).toBeUndefined();
+    expect(gaps?.rows.map((r) => r.path)).toEqual(['ProdSecret']);
+    const failing = session({ ...make(), readTemplate: async () => { throw new Error('denied'); } });
+    failing.showGaps(true);
+    const { state } = await failing.render();
+    expect(state.gaps?.rows.map((r) => r.path)).toEqual(['ProdSecret']);
+    expect(state.diagnostics).toContainEqual({ severity: 'error', message: 'Failed to read the declared keys: denied' });
+  });
+
+  /** Validates that the report and the comparison replace each other, and that closing one that is off changes nothing. */
+  it('is never open together with the comparison', async () => {
+    const s = session(make());
+    await s.render();
+    s.compare({ environment: 'Development' });
+    s.showGaps(false);
+    expect((await s.render()).state.comparison).toBeDefined();
+    s.showGaps(true);
+    let { state } = await s.render();
+    expect([state.gaps !== undefined, state.comparison !== undefined]).toEqual([true, false]);
+    s.compare({ environment: 'Development' });
+    ({ state } = await s.render());
+    expect([state.gaps !== undefined, state.comparison !== undefined]).toEqual([false, true]);
+  });
+});
