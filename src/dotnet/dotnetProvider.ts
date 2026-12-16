@@ -4,14 +4,15 @@ import type { Diagnostic, Layer, LayerEntry } from '../engine/types';
 import { normalizeKey, splitKey } from '../engine/keys';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { parseJsonLayer } from '../sources/jsonLayer';
-import { envVarEntries, filterOsEnv } from '../sources/envVars';
+import { envVarEntries, filterOsEnv, hostEnvVarEntries } from '../sources/envVars';
 import { DEFAULT_OS_ENV_POLICY, selectOsEnv, type OsEnvPolicy } from '../sources/osEnvPolicy';
 import { parseCommandLineArgs } from '../sources/commandLine';
 import { parseLaunchSettings, type LaunchProfile } from './launchSettings';
 import { listEnvironments } from './environments';
 import type { FileSystem } from '../sources/fileSystem';
 import { readFileLayers } from '../sources/fileLayers';
-import { readUserSecretsId, userSecretsPath } from './userSecrets';
+import type { DotnetSettings } from './settings';
+import { findUserSecretsId, userSecretsPath } from './userSecrets';
 
 /** Construction options of {@link DotnetProvider}. */
 export interface DotnetProviderOptions {
@@ -27,7 +28,12 @@ export interface DotnetProviderOptions {
   homeDir: string;
   /** JSON layer patterns, lowest priority first; `{env}` is the environment placeholder. */
   jsonLayers: string[];
+  /** Folder-scoped .NET settings; defaults to no switch mappings, host variables shown and user secrets loaded. */
+  settings?: DotnetSettings;
 }
+
+/** Settings used when none are given: what `WebApplication.CreateBuilder` does. */
+const DEFAULT_DOTNET_SETTINGS: DotnetSettings = { switchMappings: {}, hostEnvVars: true, userSecrets: true, diagnostics: [] };
 
 /** Merge-order label of the .NET provider. */
 const DOTNET_MERGE_LABEL = 'Simulated — default WebApplication.CreateBuilder order';
@@ -93,9 +99,9 @@ export class DotnetProvider implements ConfigProvider {
 
   /** @inheritdoc */
   async buildLayers(project: ProjectInfo, selection: Selection): Promise<LayerBuild> {
-    const { fs, osEnv, platform, homeDir, jsonLayers } = this.options;
+    const { fs, osEnv, platform, homeDir, jsonLayers, settings = DEFAULT_DOTNET_SETTINGS } = this.options;
     const layers: Layer[] = [];
-    const diagnostics: Diagnostic[] = [];
+    const diagnostics: Diagnostic[] = [...settings.diagnostics];
     const watchPaths: string[] = [];
     const topLevelKeys = new Set<string>();
     const addTopLevel = (entries: LayerEntry[]): void => {
@@ -123,15 +129,19 @@ export class DotnetProvider implements ConfigProvider {
     watchPaths.push(launch.file, project.projectFile);
     diagnostics.push(...launch.diagnostics);
 
-    const csproj = await fs.readFile(project.projectFile);
-    const secretsId = csproj === undefined ? undefined : readUserSecretsId(csproj);
-    if (secretsId !== undefined) {
-      const secretsFile = userSecretsPath(secretsId, platform, osEnv, homeDir);
+    const isDevelopment = selection.environment.toLowerCase() === 'development';
+    const secrets = settings.userSecrets ? await findUserSecretsId(fs, project.projectFile) : { diagnostics: [], watchPaths: [] };
+    watchPaths.push(...secrets.watchPaths);
+    if (isDevelopment) {
+      diagnostics.push(...secrets.diagnostics);
+    }
+    if (secrets.id !== undefined) {
+      const secretsFile = userSecretsPath(secrets.id, platform, osEnv, homeDir);
       watchPaths.push(secretsFile);
-      if (selection.environment.toLowerCase() === 'development') {
+      if (isDevelopment) {
         const text = await fs.readFile(secretsFile);
         if (text === undefined) {
-          diagnostics.push({ severity: 'info', message: `User secrets file for id '${secretsId}' not found at ${secretsFile}` });
+          diagnostics.push({ severity: 'info', message: `User secrets file for id '${secrets.id}' not found at ${secretsFile}` });
         } else {
           const parsed = parseJsonLayer(text, secretsFile);
           diagnostics.push(...parsed.diagnostics);
@@ -156,6 +166,12 @@ export class DotnetProvider implements ConfigProvider {
         diagnostics.push({ severity: 'warning', message: `Launch profile '${selection.profile}' not found in launchSettings.json; ignoring it` });
       }
     }
+    if (settings.hostEnvVars) {
+      const entries = hostEnvVarEntries({ ...osFiltered, ...profile?.environmentVariables });
+      if (entries.length > 0) {
+        layers.unshift({ id: 'envHost', label: 'Environment (host, prefix removed)', kind: 'envHost', sensitive: false, entries });
+      }
+    }
     if (profile) {
       if (Object.keys(profile.environmentVariables).length > 0) {
         layers.push({
@@ -164,7 +180,7 @@ export class DotnetProvider implements ConfigProvider {
         });
       }
       if (profile.commandLineArgs && profile.commandLineArgs.trim() !== '') {
-        const parsed = parseCommandLineArgs(profile.commandLineArgs);
+        const parsed = parseCommandLineArgs(profile.commandLineArgs, settings.switchMappings);
         diagnostics.push(...parsed.diagnostics);
         layers.push({
           id: 'commandLine', label: `Command line (${profile.name})`, kind: 'commandLine',

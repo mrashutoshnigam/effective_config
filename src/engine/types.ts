@@ -2,7 +2,7 @@
  * The kind of configuration source a {@link Layer} was read from. Open, so a language can add its own
  * source kinds; the listed ones keep their editor completion.
  */
-export type LayerKind = 'json' | 'userSecrets' | 'envOs' | 'envProfile' | 'commandLine' | 'dotenv' | 'envFile' | (string & {});
+export type LayerKind = 'json' | 'userSecrets' | 'envHost' | 'envOs' | 'envProfile' | 'commandLine' | 'dotenv' | 'envFile' | (string & {});
 
 /**
  * How a host renders key paths and env var names; `spring` uses dotted paths and Spring's env form, `dotted`

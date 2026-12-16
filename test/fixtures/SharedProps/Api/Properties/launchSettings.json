@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "SharedPropsApi": {
+      "commandName": "Project",
+      "commandLineArgs": "-g mapped",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5010"
+      }
+    }
+  }
+}

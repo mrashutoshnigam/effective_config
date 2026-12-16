@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { envVarEntries, filterOsEnv } from '../../src/sources/envVars';
+import { envVarEntries, filterOsEnv, hostEnvVarEntries } from '../../src/sources/envVars';
 
 describe('envVarEntries', () => {
   it('maps __ to : in names — Logging__Level becomes key Logging:Level', () => {
@@ -38,5 +38,24 @@ describe('filterOsEnv', () => {
 
   it('drops everything when no keys match and no prefix applies', () => {
     expect(filterOsEnv({ HOME: 'h' }, new Set(['logging']))).toEqual({});
+  });
+});
+
+describe('hostEnvVarEntries', () => {
+  /**
+   * Validates the host sources recorded from a real .NET 10 application. Expected: prefixes match in any case and
+   * are removed, `__` becomes `:`, and DOTNET_ entries come last so they win. Each refers to its full name, so masking that name masks the copy.
+   */
+  it('strips the host prefixes, ASPNETCORE_ before DOTNET_', () => {
+    expect(hostEnvVarEntries({ DOTNET_Both: 'd', aspnetcore_both: 'a', ASPNETCORE_Sect__Key: 'n', PATH: 'x' })).toEqual([
+      { key: 'both', value: 'a', references: ['aspnetcore_both'] },
+      { key: 'Sect:Key', value: 'n', references: ['ASPNETCORE_Sect:Key'] },
+      { key: 'Both', value: 'd', references: ['DOTNET_Both'] },
+    ]);
+  });
+
+  /** Validates names .NET does not treat as host variables. Expected: no entries. */
+  it('skips ASPNETCORE__X and a bare prefix', () => {
+    expect(hostEnvVarEntries({ ASPNETCORE__X: '1', DOTNET_: '2', XDOTNET_A: '3' })).toEqual([]);
   });
 });

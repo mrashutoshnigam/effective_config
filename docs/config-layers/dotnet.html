@@ -23,9 +23,9 @@
     <p class="eyebrow">Layer stack · .NET</p>
     <h1>.NET: which setting wins</h1>
     <div class="diagram-container">
-      <svg viewBox="0 0 1000 544" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dotnet-title dotnet-desc">
+      <svg viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dotnet-title dotnet-desc">
         <title id="dotnet-title">.NET: which setting wins</title>
-        <desc id="dotnet-desc">Precedence of .NET configuration sources from appsettings.json up to launch profile command-line arguments, with User Secrets applied only in Development.</desc>
+        <desc id="dotnet-desc">Precedence of .NET configuration sources from host variables and appsettings.json up to launch profile command-line arguments, with User Secrets applied only in Development.</desc>
         <rect width="100%" height="100%" fill="#f5f5f5"/>
         <rect x="120" y="24" width="840" height="56" fill="#ffffff"/>
         <text x="140" y="56" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L6</text>
@@ -52,19 +52,23 @@
         <text x="140" y="336" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L1</text>
         <text x="200" y="337" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" font-weight="600">appsettings.json</text>
         <text x="940" y="336" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">base values</text>
-        <rect x="120" y="24" width="840" height="336" fill="none" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
-        <line x1="80" y1="44" x2="80" y2="356" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="120" y="360" width="840" height="56" fill="#ffffff"/>
+        <text x="140" y="392" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">L0</text>
+        <text x="200" y="393" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" font-weight="600">Host variables</text>
+        <text x="940" y="392" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">ASPNETCORE_*, then DOTNET_* · prefix removed</text>
+        <rect x="120" y="24" width="840" height="392" fill="none" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <line x1="80" y1="44" x2="80" y2="412" stroke="#4f5d75" stroke-width="1"/>
         <polygon points="76,44 84,44 80,36" fill="#4f5d75"/>
         <text x="80" y="28" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">WINS</text>
-        <line x1="40" y1="384" x2="960" y2="384" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
-        <text x="120" y="412" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">ENVIRONMENT</text>
-        <text x="240" y="412" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">First launch profile: ASPNETCORE_ENVIRONMENT, else DOTNET_ENVIRONMENT,</text>
-        <text x="240" y="432" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">else Development. The dropdown overrides it.</text>
-        <text x="120" y="460" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">OS FILTER</text>
-        <text x="240" y="460" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">Keeps ASPNETCORE_*, DOTNET_* and names whose first segment matches</text>
-        <text x="240" y="480" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">a top-level key from the JSON files or User Secrets.</text>
-        <text x="120" y="508" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">FILE ORDER</text>
-        <text x="240" y="508" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">The three JSON layers come from effectiveConfig.dotnet.jsonLayers (defaults shown).</text>
+        <line x1="40" y1="440" x2="960" y2="440" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <text x="120" y="468" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">ENVIRONMENT</text>
+        <text x="240" y="468" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">First launch profile: ASPNETCORE_ENVIRONMENT, else DOTNET_ENVIRONMENT,</text>
+        <text x="240" y="488" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">else Development. The dropdown overrides it.</text>
+        <text x="120" y="516" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">OS FILTER</text>
+        <text x="240" y="516" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">Keeps ASPNETCORE_*, DOTNET_* and names whose first segment matches</text>
+        <text x="240" y="536" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">a top-level key from the JSON files or User Secrets.</text>
+        <text x="120" y="564" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em" font-weight="600">FILE ORDER</text>
+        <text x="240" y="564" fill="#4f5d75" font-size="12" font-family="'Geist', sans-serif">The three JSON layers come from effectiveConfig.dotnet.jsonLayers (defaults shown).</text>
       </svg>
     </div>
   </div>
