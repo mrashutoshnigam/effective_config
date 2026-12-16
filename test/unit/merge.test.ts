@@ -180,4 +180,10 @@ describe('mergeLayers', () => {
       expect(r[0].overridden[0].references).toEqual(['X']);
     });
   });
+
+  /** Validates an entry its provider marked. Expected: it is sensitive; its neighbour in the same layer is not. */
+  it('a sensitive entry is masked in a layer that is not', () => {
+    const layer: Layer = { id: 'a', label: 'A', kind: 'json', sensitive: false, entries: [{ key: 'Port', value: '1' }, { key: 'Url', value: 'x', sensitive: true }] };
+    expect(mergeLayers([layer], []).map((e) => [e.key, e.sensitive])).toEqual([['Port', false], ['Url', true]]);
+  });
 });

@@ -30,6 +30,8 @@ export interface LayerEntry {
   location?: SourceLocation;
   /** Keys (`:` form) this value was expanded from, when it contains references to other keys. */
   references?: string[];
+  /** True when the value is secret although its layer is not, e.g. one substituted from a secret-named file. */
+  sensitive?: true;
 }
 
 /** One configuration source (file, env vars, command line) with its flattened entries. */

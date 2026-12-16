@@ -75,7 +75,7 @@ export function mergeLayers(layers: Layer[], maskPatterns: string[]): MergedEntr
         layerIndex,
         value: entry.value,
         location: entry.location,
-        sensitive: layer.sensitive || isSensitiveKey(entry.key, maskPatterns),
+        sensitive: layer.sensitive || entry.sensitive === true || isSensitiveKey(entry.key, maskPatterns),
         ...(entry.references ? { references: [...entry.references] } : {}),
       });
     }

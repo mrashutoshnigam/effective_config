@@ -66,6 +66,13 @@ const deployment = (body: string): string =>
  */
 const launch = (config: object): string => JSON.stringify({ configurations: [{ name: 'run', request: 'launch', ...config }] });
 
+/**
+ * Selects the `api` service with the project env file named after the word.
+ * @param word The word.
+ * @returns The selection.
+ */
+const envFile = (word: string): Selection => ({ profile: 'api', environment: `.env.${word}` });
+
 /** Every ecosystem, and each separate path by which its provider turns a file into values. */
 const CASES: Case[] = [
   {
@@ -97,14 +104,22 @@ const CASES: Case[] = [
   ...([
     ['env_file', (w) => ({ 'compose.yaml': compose(`    env_file: [${w}s.env]\n`), [`${w}s.env`]: `URL=${CANARY}\n` })],
     ['environment of a compose file', (w) => ({ 'compose.yaml': compose(''), [`compose.${w}.yaml`]: compose(`    environment: {URL: ${CANARY}}\n`) })],
-  ] satisfies [string, Case['files']][]).map(([via, files]): Case => ({
+    ['substitution from the project env file', (w) => ({ 'compose.yaml': compose('    environment: {URL: "${CONN}"}\n'), [`.env.${w}`]: `CONN=${CANARY}\n` }), envFile],
+    ['a chain of variables in the project env file', (w) => ({
+      'compose.yaml': compose('    environment: {URL: "${B}"}\n'), [`.env.${w}`]: `A=${CANARY}\nB=\${A}\n`,
+    }), envFile],
+    ['a value-less variable taken from the project env file', (w) => ({ 'compose.yaml': compose('    environment: [URL]\n'), [`.env.${w}`]: `URL=${CANARY}\n` }), envFile],
+    ['an env_file that substitutes from the project env file', (w) => ({
+      'compose.yaml': compose('    env_file: [app.env]\n'), 'app.env': 'URL=${CONN}\n', [`.env.${w}`]: `CONN=${CANARY}\n`,
+    }), envFile],
+  ] satisfies [string, Case['files'], Case['selection']?][]).map(([via, files, selection]): Case => ({
     ecosystem: 'compose', via, files, key: 'URL',
     provider: (fs) => new ComposeProvider({
       fs, osEnv: {}, platform: 'linux',
-      // Only the second case has extra compose files; a missing one would be an error.
-      files: via === 'env_file' ? [] : ['compose.yaml', 'compose.secret.yaml', 'compose.public.yaml'],
+      // Only this case has extra compose files; a missing one is an error.
+      files: via === 'environment of a compose file' ? ['compose.yaml', 'compose.secret.yaml', 'compose.public.yaml'] : [],
     }),
-    selection: () => ({ profile: 'api', environment: '.env' }),
+    selection: selection ?? (() => ({ profile: 'api', environment: '.env' })),
   })),
   {
     ecosystem: 'helm', via: 'values file', key: 'url',
@@ -112,15 +127,14 @@ const CASES: Case[] = [
     provider: (fs) => new HelmProvider({ fs, valueFiles: [], set: [] }),
     selection: (w) => ({ environment: `values-${w}.yaml` }),
   },
-  {
-    ecosystem: 'kubernetes', via: 'envFrom ConfigMap', key: 'URL',
-    files: (w) => ({
-      'web.yaml': deployment('          envFrom:\n            - configMapRef: {name: c}\n'),
-      [`${w}.yaml`]: `kind: ConfigMap\nmetadata: {name: c}\ndata: {URL: ${CANARY}}\n`,
-    }),
+  ...([
+    ['envFrom ConfigMap', '          envFrom:\n            - configMapRef: {name: c}\n'],
+  ]).map(([via, container]): Case => ({
+    ecosystem: 'kubernetes', via, key: 'URL',
+    files: (w) => ({ 'web.yaml': deployment(container), [`${w}.yaml`]: `kind: ConfigMap\nmetadata: {name: c}\ndata: {URL: ${CANARY}}\n` }),
     provider: (fs) => new KubernetesProvider({ fs }),
     selection: () => ({ profile: 'Deployment/web › app', environment: 'manifests' }),
-  },
+  })),
   ...([
     ['application-{profile}.yml', (w) => ({ [`src/main/resources/application-${w}.yml`]: `url: ${CANARY}\n` }), (environment) => ({ environment })],
     ['launch envFile in a folder', (w) => ({
@@ -182,6 +196,17 @@ describe('secret-named files', () => {
   it.each(CASES)('$ecosystem shows $via when the name is harmless', async (c) => {
     const state = await render(c.provider(fsIn(c.files('public'))), c.selection('public'));
     expect(find(state.root, c.key)).toMatchObject({ masked: false, value: CANARY });
+  });
+
+  /**
+   * Validates that Compose masks no more than it must. Expected: with a secret-named project env file, a literal
+   * value and a variable the OS overrides stay visible.
+   */
+  it('compose shows values that do not come from the secret-named env file', async () => {
+    const fs = fsIn({ 'compose.yaml': compose('    environment: {LITERAL: plain, FROM_OS: "${CONN}"}\n'), '.env.secret': 'CONN=file\n' });
+    const state = await render(new ComposeProvider({ fs, osEnv: { CONN: 'os' }, platform: 'linux', files: [] }), envFile('secret'));
+    expect(find(state.root, 'LITERAL')).toMatchObject({ masked: false, value: 'plain' });
+    expect(find(state.root, 'FROM_OS')).toMatchObject({ masked: false, value: 'os' });
   });
 
   /** Validates that a new ecosystem cannot be added without a case here. Expected: every ecosystem folder has one. */
