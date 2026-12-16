@@ -3,6 +3,7 @@ import type { ViewNode, ViewState, WebviewMessage } from '../panel/messages';
 import { renderCompareBar, renderDiff } from './compare';
 import { el } from './dom';
 import { captureFocus } from './focus';
+import { renderGaps } from './gaps';
 import { renderToolbar } from './toolbar';
 import { renderBody } from './tree';
 
@@ -104,6 +105,8 @@ export function render(
     const restore = captureFocus(body);
     if (state.comparison) {
       renderDiff(body, state.comparison, ui, post);
+    } else if (state.gaps) {
+      renderGaps(body, state.gaps, state.environment, ui.query, post);
     } else {
       renderBody(body, filterViewTree(state.root, ui.query), { ui, post, rerender: rerenderBody, changed });
     }
