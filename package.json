@@ -489,6 +489,7 @@
     "watch": "node esbuild.mjs --watch",
     "test:unit": "vitest run",
     "test:integration": "vscode-test",
+    "bench": "vitest bench --run",
     "lint": "tsc --noEmit",
     "package": "vsce package",
     "pretest:integration": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\" && npm run build && tsc -p test/integration"
