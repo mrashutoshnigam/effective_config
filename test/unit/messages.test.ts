@@ -6,6 +6,9 @@ describe('isWebviewMessage', () => {
     { type: 'ready' },
     { type: 'refresh' },
     { type: 'exportMenu' },
+    { type: 'compare', target: null },
+    { type: 'compare', target: {} },
+    { type: 'compare', target: { profile: null, environment: 'Production' } },
     { type: 'select' },
     { type: 'select', projectId: 'p', profile: 'web', environment: 'Production' },
     { type: 'select', profile: null },
@@ -38,6 +41,10 @@ describe('isWebviewMessage', () => {
     { type: 'export', format: 'xml', revealAll: false },
     { type: 'export', format: 'json' },
     { type: 'export', format: 'json', revealAll: 'no' },
+    { type: 'compare' },
+    { type: 'compare', target: 'Production' },
+    { type: 'compare', target: { environment: 1 } },
+    { type: 'compare', target: { profile: 1 } },
     { type: '__proto__' },
     { type: 'toString' },
   ];
@@ -47,6 +54,6 @@ describe('isWebviewMessage', () => {
   });
 
   it('knows exactly the message types of the protocol — a new type must be added with its validator', () => {
-    expect([...WEBVIEW_MESSAGE_TYPES].sort()).toEqual(['copy', 'export', 'exportMenu', 'openSource', 'ready', 'refresh', 'reveal', 'select']);
+    expect([...WEBVIEW_MESSAGE_TYPES].sort()).toEqual(['compare', 'copy', 'export', 'exportMenu', 'openSource', 'ready', 'refresh', 'reveal', 'select']);
   });
 });

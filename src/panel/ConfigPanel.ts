@@ -211,6 +211,10 @@ export class ConfigPanel {
         this.session.setReveal(message.path, message.revealed);
         await this.render();
         break;
+      case 'compare':
+        this.session.compare(message.target);
+        await this.render();
+        break;
       case 'openSource':
         await this.openSource(message.locationId);
         break;

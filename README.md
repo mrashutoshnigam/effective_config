@@ -26,6 +26,7 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 - **Launch profiles.** Reads `launchSettings.json` (.NET) and `.vscode/launch.json` (Python and Java); the profile preselects the environment.
 - **Secrets stay hidden.** Values from secret layers or matching a mask pattern are masked and never sent to the webview until you reveal them one at a time. Values expanded from a secret stay masked too.
 - **Copy & export.** Copy a value, key path, or env-var name. Export the merged result as nested JSON, flat JSON keyed by full path (`{"Logging:LogLevel:Default": "Warning"}`) or `KEY=value`.
+- **Compare environments.** See what is added, removed or changed between two environments or profiles, with the source of both values. See [Compare two environments](#compare-two-environments).
 - **Auto-refresh.** The panel updates when any source file changes, keeping your expanded and revealed state.
 
 ## Open the panel
@@ -37,6 +38,15 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 - The editor-title button while an `appsettings*.json`, `.env*`, compose, Spring or Helm values file is open
 
 Pick the project, launch profile and environment at the top of the panel. For a Compose project, the profile picker chooses the service and the environment picker chooses the env file. For a Spring project, the profile picker chooses a Java launch configuration and the environment picker chooses the active profiles (comma-separated). For a Helm chart, the environment picker chooses the values file passed as `-f`. For a Kubernetes folder, the profile picker chooses the container.
+
+## Compare two environments
+
+**Compare** in the toolbar lists the keys that differ between the shown selection (left) and another one (right). Pick the other launch profile and environment in the second bar; for a Compose project that is the service and the env file, for a Kubernetes folder the container.
+
+- **Added** keys exist only on the right, **removed** ones only on the left, and **changed** ones have another value. Each button hides or shows its kind; equal keys are only counted.
+- Click a source to open the line that sets the value. Search matches key paths and visible values.
+- Secrets stay masked on both sides, even when you revealed them in the normal view. A masked row tells you that the secret differs.
+- Copy and export keep working on the shown selection, not on the differences.
 
 ## How the merge works
 

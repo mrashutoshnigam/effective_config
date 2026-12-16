@@ -1,5 +1,6 @@
 import type { ViewState, WebviewMessage } from '../panel/messages';
-import { button, el } from './dom';
+import { compareButton } from './compare';
+import { button, el, makeSelect } from './dom';
 import type { UiState } from './render';
 
 /** Sentinel option value for the "Custom…" environment entry. */
@@ -16,29 +17,7 @@ export interface ToolbarHooks {
 }
 
 /**
- * Builds a select element.
- * @param role Value for `data-role`.
- * @param label Accessible label.
- * @param options Option value/text pairs.
- * @param selected Value to select.
- * @returns The select.
- */
-function makeSelect(role: string, label: string, options: [string, string][], selected: string): HTMLSelectElement {
-  const s = el('select');
-  s.dataset.role = role;
-  s.title = label;
-  s.setAttribute('aria-label', label);
-  for (const [value, text] of options) {
-    const o = el('option', undefined, text);
-    o.value = value;
-    s.append(o);
-  }
-  s.value = selected;
-  return s;
-}
-
-/**
- * Builds the toolbar: project, profile, environment, mode toggle, search, refresh and export.
+ * Builds the toolbar: project, profile, environment, mode toggle, search, compare, refresh and export.
  * @param state View state.
  * @param ui UI state (mode and query are read and written).
  * @param hooks Callbacks.
@@ -112,6 +91,7 @@ export function renderToolbar(state: ViewState, ui: UiState, hooks: ToolbarHooks
     ui.mode = ui.mode === 'tree' ? 'flat' : 'tree';
     hooks.onModeChange();
   }, 'Toggle tree / flat view');
+  mode.disabled = state.comparison !== undefined;
   bar.append(mode);
 
   const search = el('input');
@@ -125,6 +105,8 @@ export function renderToolbar(state: ViewState, ui: UiState, hooks: ToolbarHooks
     hooks.onQueryChange();
   });
   bar.append(search);
+
+  bar.append(compareButton(state, post));
 
   bar.append(button('Refresh', 'refresh', () => post({ type: 'refresh' }), 'Refresh'));
 

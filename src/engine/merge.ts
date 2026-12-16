@@ -10,7 +10,7 @@ interface Acc {
 }
 
 /** Compares two keys segment by segment; a key that is a prefix of another sorts first. */
-function compareFullKeys(a: string, b: string): number {
+export function compareFullKeys(a: string, b: string): number {
   const sa = splitKey(a);
   const sb = splitKey(b);
   const n = Math.min(sa.length, sb.length);

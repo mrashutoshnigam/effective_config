@@ -374,3 +374,109 @@ describe('PanelSession — project switch during a render', () => {
     expect(find(r.state.root, 'Dsn')?.masked).toBe(true);
   });
 });
+
+describe('PanelSession comparison', () => {
+  /** Configuration per environment: `Same` is equal, `Host` differs, `OnlyDev` and `OnlyProd` exist once, the password differs. */
+  const BY_ENVIRONMENT: Record<string, [string, string][]> = {
+    Production: [['Same', '1'], ['Host', 'prod'], ['OnlyProd', 'p'], ['DbPassword', 'prod-pw']],
+    Development: [['Same', '1'], ['Host', 'dev'], ['OnlyDev', 'd'], ['DbPassword', 'dev-pw']],
+  };
+
+  /** Provider whose layers, diagnostics and watch paths depend on the environment; `Broken` cannot be read. */
+  const provider: ConfigProvider = {
+    describe: async () => DESCRIPTION,
+    buildLayers: async (_p, { environment }) => {
+      if (environment === 'Broken') {
+        throw new Error('boom');
+      }
+      return {
+        layers: [layer(environment, BY_ENVIRONMENT[environment] ?? [])],
+        diagnostics: [{ severity: 'info', message: 'shared' }, { severity: 'warning', message: `about ${environment}` }],
+        watchPaths: ['/shared', `/${environment}`],
+      };
+    },
+  };
+
+  /** Validates that nothing is compared until asked. */
+  it('is off by default', async () => {
+    expect((await session(provider).render()).state.comparison).toBeUndefined();
+  });
+
+  /** Validates both selections, the differing rows with value and source per side, and the count of equal keys. */
+  it('lists the differences to the compared environment', async () => {
+    const s = session(provider);
+    await s.render();
+    s.compare({ environment: 'Development' });
+    const { state } = await s.render();
+    expect(state).toMatchObject({ profile: 'web', environment: 'Production' });
+    expect(state.comparison).toMatchObject({ profile: 'web', environment: 'Development', unchanged: 1, failed: false });
+    expect(state.comparison?.rows.map((r) => [r.status, r.path, r.left?.value, r.right?.value])).toEqual([
+      ['changed', 'DbPassword', null, null],
+      ['changed', 'Host', 'prod', 'dev'],
+      ['added', 'OnlyDev', undefined, 'd'],
+      ['removed', 'OnlyProd', 'p', undefined],
+    ]);
+    const host = state.comparison!.rows[1];
+    expect(s.location(host.left!.locationId!)?.filePath).toBe('/Production');
+    expect(s.location(host.right!.locationId!)?.filePath).toBe('/Development');
+  });
+
+  /** Validates that a secret revealed in the normal view is never sent for the comparison, on either side. */
+  it('keeps secrets masked although the key is revealed', async () => {
+    const s = session(provider);
+    await s.render();
+    s.setReveal('DbPassword', true);
+    s.compare({ environment: 'Development' });
+    const { state } = await s.render();
+    expect(state.comparison?.rows[0]).toMatchObject({ path: 'DbPassword', masked: true });
+    expect(JSON.stringify(state.comparison)).not.toMatch(/prod-pw|dev-pw/);
+  });
+
+  /** Validates that a profile chosen for the right side brings its environment, as the normal picker does. */
+  it('takes the environment of a compared profile and keeps it when only the profile is cleared', async () => {
+    const s = session(provider);
+    await s.render();
+    s.compare({ profile: 'cli' });
+    expect((await s.render()).state.comparison).toMatchObject({ profile: 'cli', environment: 'Development' });
+    s.compare({ profile: null });
+    const { comparison } = (await s.render()).state;
+    expect(comparison).toMatchObject({ environment: 'Development' });
+    expect(comparison?.profile).toBeUndefined();
+  });
+
+  /** Validates that the right side's own notes name it, shared ones are not repeated, and its files are watched. */
+  it('adds the diagnostics and watch paths of the compared side once', async () => {
+    const s = session(provider);
+    await s.render();
+    s.compare({ environment: 'Development' });
+    const r = await s.render();
+    expect(r.state.diagnostics.map((d) => d.message)).toEqual(['shared', 'about Production', 'web / Development: about Development']);
+    expect([...r.watchPaths!].sort()).toEqual(['/Development', '/Production', '/shared']);
+  });
+
+  /** Validates that an unreadable right side leaves the left view intact and is reported. */
+  it('reports a compared side that cannot be read and keeps the normal view', async () => {
+    const s = session(provider);
+    await s.render();
+    s.compare({ environment: 'Broken' });
+    const { state, watchPaths } = await s.render();
+    expect(find(state.root, 'Host')?.value).toBe('prod');
+    expect(state.comparison).toMatchObject({ environment: 'Broken', rows: [], failed: true });
+    expect(state.diagnostics).toContainEqual({ severity: 'error', message: 'web / Broken: Failed to read configuration: boom' });
+    expect(watchPaths).toEqual(['/shared', '/Production']);
+  });
+
+  /** Validates that the comparison survives a new left selection, and ends on request or with another project. */
+  it('stays open across environment changes, and closes on null or a project switch', async () => {
+    const s = session(provider, [project('a'), project('b')]);
+    await s.render();
+    s.compare({ environment: 'Development' });
+    await s.select({ type: 'select', environment: 'Development' }, () => false);
+    expect((await s.render()).state.comparison).toMatchObject({ rows: [], unchanged: 4, failed: false });
+    s.compare(null);
+    expect((await s.render()).state.comparison).toBeUndefined();
+    s.compare({ environment: 'Development' });
+    await s.select({ type: 'select', projectId: 'b' }, () => false);
+    expect((await s.render()).state.comparison).toBeUndefined();
+  });
+});

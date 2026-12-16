@@ -24,11 +24,12 @@ describe('main', () => {
 
   it('restore falls back to defaults for malformed saved state', async () => {
     const { mod } = await load(undefined);
-    const ui = mod.restore({ mode: 5, query: 7, expanded: 'x', openChains: [1, 'a'] });
+    const ui = mod.restore({ mode: 5, query: 7, expanded: 'x', openChains: [1, 'a'], hiddenDiff: ['added', 'nope', 3] });
     expect(ui.mode).toBe('tree');
     expect(ui.query).toBe('');
     expect([...ui.expanded]).toEqual([]);
     expect([...ui.openChains!]).toEqual(['a']);
+    expect([...ui.hiddenDiff!]).toEqual(['added']);
     expect(mod.restore(null).mode).toBe('tree');
   });
 
