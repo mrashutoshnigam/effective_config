@@ -172,6 +172,27 @@ describe('ViperProvider', () => {
   });
 
   /**
+   * Validates a launch `envFile`. Expected: it is its own layer between the OS and `env`, located in the file; a
+   * later line wins over an earlier one; `env` wins over the file, and an empty `env` variable hides the file's,
+   * so the config value applies, as AllowEmptyEnv is off.
+   */
+  it('layers a launch envFile between the OS variables and env', async () => {
+    const launch = { name: 'A', type: 'go', envFile: '${workspaceFolder}/dev.env', env: { SERVER_PORT: '2', SERVER_HOST: '' } };
+    const files = {
+      '/g/.vscode/launch.json': JSON.stringify({ configurations: [launch] }),
+      '/g/dev.env': 'LOG_LEVEL=first\nLOG_LEVEL=file\nSERVER_PORT=1\nSERVER_HOST=file-host\n',
+    };
+    const { build: b, byKey } = await build(make({ osEnv: { LOG_LEVEL: 'os' } }, files), { profile: 'A', environment: NO_OVERLAY });
+    expect(b.layers.map((l) => [l.label, l.kind])).toEqual([
+      ['config/config.yaml', 'viperConfig'], ['Environment (OS)', 'envOs'], ['Env file (launch.json: A)', 'envFile'], ['launch.json env', 'envProfile'],
+    ]);
+    expect(byKey.get('log:level')).toMatchObject({ value: 'file', winner: { location: { filePath: path.join(DIR, 'dev.env'), line: 1 } } });
+    expect(byKey.get('server:port')?.value).toBe('2');
+    expect(byKey.get('server:port')?.overridden.map((c) => c.value)).toEqual(['8080', '1']);
+    expect(byKey.get('server:host')?.value).toBe('localhost');
+  });
+
+  /**
    * Validates the env prefix and replacer settings. Expected: with prefix `API` the variable is
    * `API_SERVER_PORT`; with replacer `__` it is `SERVER__PORT`.
    */

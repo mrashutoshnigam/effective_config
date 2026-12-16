@@ -5,6 +5,7 @@ import { ComposeProvider } from '../../src/compose/composeProvider';
 import { withCustomLayers } from '../../src/customLayers/customLayers';
 import { DotnetProvider } from '../../src/dotnet/dotnetProvider';
 import { DEFAULT_JSON_LAYERS } from '../../src/dotnet/environments';
+import { NO_OVERLAY } from '../../src/go/projectDiscovery';
 import { DEFAULT_VIPER_SETTINGS } from '../../src/go/settings';
 import { ViperProvider } from '../../src/go/viperProvider';
 import { HelmProvider } from '../../src/helm/helmProvider';
@@ -141,12 +142,15 @@ const CASES: Case[] = [
     provider: (fs) => new RailsProvider({ fs, osEnv: {} }),
     selection: (environment) => ({ environment }),
   },
-  {
-    ecosystem: 'go', via: 'config overlay', key: 'url',
-    files: (w) => ({ 'go.mod': '', 'config.yaml': 'url: base\n', [`config.${w}.yaml`]: `url: ${CANARY}\n` }),
+  ...([
+    ['config overlay', (w) => ({ [`config.${w}.yaml`]: `url: ${CANARY}\n` }), (environment) => ({ environment })],
+    ['launch envFile', (w) => ({
+      '.vscode/launch.json': launch({ type: 'go', envFile: `\${workspaceFolder}/${w}s.env` }), [`${w}s.env`]: `URL=${CANARY}\n`,
+    }), () => ({ profile: 'run', environment: NO_OVERLAY })],
+  ] satisfies [string, Case['files'], Case['selection']][]).map(([via, files, selection]): Case => ({
+    ecosystem: 'go', via, files: (w) => ({ 'go.mod': '', 'config.yaml': 'url: base\n', ...files(w) }), selection, key: 'url',
     provider: (fs) => new ViperProvider({ fs, osEnv: {}, settings: { ...DEFAULT_VIPER_SETTINGS }, workspaceRoot: DIR }),
-    selection: (environment) => ({ environment }),
-  },
+  })),
   {
     ecosystem: 'rust', via: 'config/{run mode}', key: 'url',
     files: (w) => ({ 'Cargo.toml': '', 'config/default.toml': 'a = 1\n', [`config/${w}.toml`]: `url = "${CANARY}"\n` }),
