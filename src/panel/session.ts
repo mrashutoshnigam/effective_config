@@ -1,15 +1,16 @@
+import { diffEntries } from '../engine/diff';
 import { normalizeKey } from '../engine/keys';
 import type { ExportFormat } from '../engine/export';
 import type { MaskOptions } from '../engine/mask';
 import { mergeLayers } from '../engine/merge';
 import { buildTree } from '../engine/tree';
 import type { Diagnostic, MergedEntry, SourceLocation } from '../engine/types';
-import type { ConfigProvider, ProjectDescription, ProjectInfo, Selection } from '../provider';
+import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { applyDefaultEnvironment } from '../discovery';
 import { copyText, exportText } from './actions';
-import type { ViewNode, ViewState } from './messages';
+import type { CompareTarget, ComparisonState, ViewNode, ViewState } from './messages';
 import { nextSelection, type SelectMessage } from './selection';
-import { RevealState, toViewModel } from './viewModel';
+import { RevealState, toDiffRows, toViewModel } from './viewModel';
 
 /** What a {@link PanelSession} needs from its host; both are read on every use so setting changes apply immediately. */
 export interface SessionDeps {
@@ -46,6 +47,21 @@ export type SelectOutcome =
   | { kind: 'failed' }
   | { kind: 'redirect'; project: ProjectInfo };
 
+/** What {@link PanelSession} adds to a render while comparing. */
+interface ComparisonResult {
+  /** The comparison to show. */
+  state: ComparisonState;
+  /** Diagnostics of the compared side that the shown side does not have, naming the compared side. */
+  diagnostics: Diagnostic[];
+  /** Watch paths of the compared side. */
+  watchPaths: string[];
+}
+
+/** Extracts the message of anything thrown. */
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 /** Builds an empty root node used when configuration could not be read. */
 function emptyRoot(): ViewNode {
   return { segment: '', path: '', masked: false, revealed: false, sensitive: false, overridden: [], isArray: false, flags: [], children: [] };
@@ -60,6 +76,7 @@ export class PanelSession {
   private reveals = new RevealState();
   private selectionReady = false;
   private selection: Selection = { environment: 'Development' };
+  private comparison?: Selection;
   private description?: ProjectDescription;
   private entries: MergedEntry[] = [];
   private locations = new Map<string, SourceLocation>();
@@ -110,6 +127,7 @@ export class PanelSession {
     let locations = new Map<string, SourceLocation>();
     let entries: MergedEntry[] = [];
     let watchPaths: string[] | undefined;
+    const target = this.comparison;
     try {
       const provider = this.deps.createProvider(project);
       const description = await this.describeProject(provider, project);
@@ -120,8 +138,12 @@ export class PanelSession {
       }
       const build = await provider.buildLayers(project, this.selection);
       watchPaths = build.watchPaths;
-      entries = mergeLayers(build.layers, this.deps.maskPatterns(project), this.deps.maskOptions?.());
+      entries = this.merge(build, project);
       const root = toViewModel(buildTree(entries), this.reveals.current(entries), locations, `r${token}`);
+      const compared = target && (await this.compareWith(target, provider, project, entries, build, locations, `r${token}d`));
+      if (compared) {
+        watchPaths = [...new Set([...watchPaths, ...compared.watchPaths])];
+      }
       state = {
         projects,
         projectId: project.id,
@@ -130,8 +152,9 @@ export class PanelSession {
         environments: description.environments,
         environment: this.selection.environment,
         root,
-        diagnostics: [...build.diagnostics, ...settingsDiagnostics],
+        diagnostics: [...build.diagnostics, ...(compared?.diagnostics ?? []), ...settingsDiagnostics],
         label: description.mergeLabel,
+        ...(compared ? { comparison: compared.state } : {}),
       };
     } catch (err) {
       locations = new Map();
@@ -139,7 +162,7 @@ export class PanelSession {
       watchPaths = undefined;
       const diagnostic: Diagnostic = {
         severity: 'error',
-        message: `Failed to read configuration: ${err instanceof Error ? err.message : String(err)}`,
+        message: `Failed to read configuration: ${errorText(err)}`,
       };
       state = {
         projects,
@@ -159,6 +182,60 @@ export class PanelSession {
       this.entries = entries;
     }
     return { state, watchPaths, stale };
+  }
+
+  /**
+   * Reads the compared selection and diffs it against the shown one. Never throws: a side that cannot be
+   * read is reported, so the shown selection stays usable.
+   * @param target The compared selection.
+   * @param provider Provider of the project.
+   * @param project The shown project.
+   * @param entries Merged entries of the shown selection.
+   * @param shown Layers of the shown selection; its diagnostics are not repeated.
+   * @param locations Output map for the source locations of the rows.
+   * @param idPrefix Prefix of the location ids.
+   */
+  private async compareWith(
+    target: Selection,
+    provider: ConfigProvider,
+    project: ProjectInfo,
+    entries: MergedEntry[],
+    shown: LayerBuild,
+    locations: Map<string, SourceLocation>,
+    idPrefix: string,
+  ): Promise<ComparisonResult> {
+    const name = target.profile === undefined ? target.environment : `${target.profile} / ${target.environment}`;
+    const named = (d: Diagnostic): Diagnostic => ({ ...d, message: `${name}: ${d.message}` });
+    const selection = { profile: target.profile, environment: target.environment };
+    try {
+      const build = await provider.buildLayers(project, target);
+      const { entries: differing, unchanged } = diffEntries(entries, this.merge(build, project));
+      const known = new Set(shown.diagnostics.map((d) => JSON.stringify(d)));
+      return {
+        state: { ...selection, rows: toDiffRows(differing, locations, idPrefix), unchanged, failed: false },
+        diagnostics: build.diagnostics.filter((d) => !known.has(JSON.stringify(d))).map(named),
+        watchPaths: build.watchPaths,
+      };
+    } catch (err) {
+      return {
+        state: { ...selection, rows: [], unchanged: 0, failed: true },
+        diagnostics: [named({ severity: 'error', message: `Failed to read configuration: ${errorText(err)}` })],
+        watchPaths: [],
+      };
+    }
+  }
+
+  /** Merges the layers of a build with the mask rules of a project. */
+  private merge(build: LayerBuild, project: ProjectInfo): MergedEntry[] {
+    return mergeLayers(build.layers, this.deps.maskPatterns(project), this.deps.maskOptions?.());
+  }
+
+  /**
+   * Starts, changes or ends the comparison; the next render applies it.
+   * @param target What to change in the compared selection, which starts as the shown one; `null` ends it.
+   */
+  compare(target: CompareTarget | null): void {
+    this.comparison = target === null ? undefined : nextSelection(this.comparison ?? this.selection, { type: 'select', ...target }, this.description);
   }
 
   /**
@@ -193,6 +270,7 @@ export class PanelSession {
       if (projectChanged) {
         this.current = target;
         this.reveals = new RevealState();
+        this.comparison = undefined;
       }
       if (description) {
         this.description = description;

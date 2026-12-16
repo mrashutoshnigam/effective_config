@@ -1,6 +1,7 @@
 import { normalizeKey } from '../engine/keys';
+import type { DiffEntry } from '../engine/diff';
 import type { ConfigNode, Contribution, MergedEntry, SourceLocation } from '../engine/types';
-import type { ViewNode } from './messages';
+import type { DiffRow, DiffSide, ViewNode } from './messages';
 
 /**
  * Converts a configuration tree to the view tree sent to the webview, applying masking.
@@ -63,6 +64,36 @@ export function toViewModel(
     return view;
   };
   return convert(root);
+}
+
+/**
+ * Converts differences to the rows sent to the webview. Sensitive rows are always masked: a reveal in the
+ * normal view concerns one selection only, so it must not expose the other one's secret.
+ * @param entries The differing keys.
+ * @param locations Output map; filled with an opaque id for every source location.
+ * @param idPrefix Prefix of the location ids; must differ from the one given to {@link toViewModel}.
+ * @returns One row per difference.
+ */
+export function toDiffRows(entries: DiffEntry[], locations: Map<string, SourceLocation>, idPrefix: string): DiffRow[] {
+  let next = 0;
+  const side = (entry: MergedEntry | undefined, masked: boolean): DiffSide | undefined => {
+    if (!entry) {
+      return undefined;
+    }
+    const { layerLabel, location } = entry.winner;
+    const locationId = location && `${idPrefix}${next++}`;
+    if (location && locationId) {
+      locations.set(locationId, location);
+    }
+    return { value: masked ? null : entry.value, layerLabel, locationId };
+  };
+  return entries.map((e) => ({
+    path: e.key,
+    status: e.status,
+    masked: e.sensitive,
+    left: side(e.left, e.sensitive),
+    right: side(e.right, e.sensitive),
+  }));
 }
 
 /** Remembers which sensitive values the user revealed, and drops a reveal once a different layer wins. */

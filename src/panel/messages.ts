@@ -1,3 +1,4 @@
+import type { DiffStatus } from '../engine/diff';
 import { EXPORT_FORMATS, type ExportFormat } from '../engine/export';
 import type { Diagnostic, NodeFlag } from '../engine/types';
 
@@ -27,6 +28,44 @@ export interface ViewNode {
   children: ViewNode[];
 }
 
+/** One side of a {@link DiffRow}. */
+export interface DiffSide {
+  /** Effective value; `null` when the row is masked or the key is an empty section. */
+  value: string | null;
+  /** Label of the winning layer. */
+  layerLabel: string;
+  /** Id of the winning source position, when known. */
+  locationId?: string;
+}
+
+/** A key that differs between the two compared selections. Values of a masked row are never included. */
+export interface DiffRow {
+  /** Full `:`-separated path. */
+  path: string;
+  /** How the key differs; `added` means only the compared selection has it. */
+  status: DiffStatus;
+  /** True when the key is sensitive on either side, which hides both values. */
+  masked: boolean;
+  /** The shown selection's side; absent for an added key. */
+  left?: DiffSide;
+  /** The compared selection's side; absent for a removed key. */
+  right?: DiffSide;
+}
+
+/** The comparison of the shown selection with another one. */
+export interface ComparisonState {
+  /** Compared profile, when any. */
+  profile?: string;
+  /** Compared environment. */
+  environment: string;
+  /** The keys that differ. */
+  rows: DiffRow[];
+  /** Number of keys with equal values. */
+  unchanged: number;
+  /** True when the compared selection could not be read; `rows` is then empty. */
+  failed: boolean;
+}
+
 /** The complete view state the host posts to the webview. */
 export interface ViewState {
   /** Projects that can be switched to. */
@@ -47,10 +86,23 @@ export interface ViewState {
   diagnostics: Diagnostic[];
   /** Merge-order label shown verbatim in the UI. */
   label: string;
+  /** The comparison with another selection; absent while comparing is off. */
+  comparison?: ComparisonState;
 }
 
 /** Messages from the host to the webview. */
 export type HostMessage = { type: 'state'; state: ViewState };
+
+/**
+ * A change of the compared selection, read like a `select` message: a profile brings its environment, `null`
+ * clears the profile, and what is absent stays as it is (at first, as in the shown selection).
+ */
+export interface CompareTarget {
+  /** Profile to compare with, or `null` for none. */
+  profile?: string | null;
+  /** Environment to compare with. */
+  environment?: string;
+}
 
 /** Messages from the webview to the host. */
 export type WebviewMessage =
@@ -61,13 +113,23 @@ export type WebviewMessage =
   | { type: 'copy'; path: string; what: 'value' | 'keyPath' | 'envVarName' }
   | { type: 'exportMenu' }
   | { type: 'export'; format: ExportFormat; revealAll: boolean }
-  | { type: 'refresh' };
+  | { type: 'refresh' }
+  | { type: 'compare'; target: CompareTarget | null };
 
 /** Checks one message body (already known to be an object) for its type. */
 type Validator = (m: Record<string, unknown>) => boolean;
 
 /** True when the value is undefined or a string. */
 const optString = (v: unknown): boolean => v === undefined || typeof v === 'string';
+
+/** True when the value is a well-formed {@link CompareTarget} or `null`. */
+const isCompareTarget = (v: unknown): boolean => {
+  if (typeof v !== 'object') {
+    return false;
+  }
+  const { profile, environment } = (v ?? {}) as Record<string, unknown>;
+  return (profile === null || optString(profile)) && optString(environment);
+};
 
 /**
  * One validator per {@link WebviewMessage} type. The mapped type makes the table exhaustive: adding a
@@ -82,6 +144,7 @@ const VALIDATORS: { [K in WebviewMessage['type']]: Validator } = {
   openSource: (m) => typeof m.locationId === 'string',
   copy: (m) => typeof m.path === 'string' && (m.what === 'value' || m.what === 'keyPath' || m.what === 'envVarName'),
   export: (m) => EXPORT_FORMATS.includes(m.format as ExportFormat) && typeof m.revealAll === 'boolean',
+  compare: (m) => isCompareTarget(m.target),
 };
 
 /** The message types of the webview-to-host protocol. */
