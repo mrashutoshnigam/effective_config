@@ -36,6 +36,8 @@ flowchart LR
 
 Layers are ordered lowest priority first, so the last layer defining a key wins. Secret values reach the webview as `null` until you reveal them one at a time.
 
+While comparing, `PanelSession` builds and merges a second selection with the same provider, and `src/engine/diff.ts` lists the keys that differ. Their secret values never reach the webview, revealed or not.
+
 The sections below show which files each provider reads and which module processes them. For the full precedence rules, see [How the merge works](../README.md#how-the-merge-works).
 
 ## .NET
