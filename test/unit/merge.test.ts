@@ -194,6 +194,12 @@ describe('mergeLayers', () => {
     expect(r[0].sensitive).toBe(true);
   });
 
+  /** Validates an entry its provider marked. Expected: it stays sensitive despite the allowlist; its neighbour is not. */
+  it('a sensitive entry is masked in a layer that is not', () => {
+    const layer: Layer = { id: 'a', label: 'A', kind: 'json', sensitive: false, entries: [{ key: 'Port', value: '1' }, { key: 'Url', value: 'x', sensitive: true }] };
+    expect(mergeLayers([layer], [], { unmask: ['*'] }).map((e) => [e.key, e.sensitive])).toEqual([['Port', false], ['Url', true]]);
+  });
+
   /** Validates that unmask does not hide taint from references: the expansion of a masked key stays masked. */
   it('unmask pattern does not unmask a value expanded from a masked key', () => {
     const layer: Layer = { id: 'a', label: 'A', kind: 'json', sensitive: false, entries: [

@@ -80,16 +80,6 @@ describe('readFileLayers', () => {
     expect(r.watchPaths).toContain(path.join('/p', 'a.development.json'));
   });
 
-  it('marks a layer sensitive when its pattern contains "secret" (case-insensitive) — by default', async () => {
-    const r = await readFileLayers(request({ 'a.Secrets.json': 'x=1', 'a.json': 'y=1' }, ['a.json', 'a.Secrets.json']));
-    expect(r.layers.map((l) => l.sensitive)).toEqual([false, true]);
-  });
-
-  it('uses the caller sensitivity rule when one is given', async () => {
-    const r = await readFileLayers(request({ 'a.json': 'x=1' }, ['a.json'], 'Development', { isSensitive: (pattern) => pattern === 'a.json' }));
-    expect(r.layers[0].sensitive).toBe(true);
-  });
-
   it('stamps the requested layer kind', async () => {
     const r = await readFileLayers(request({ '.env': 'x=1' }, ['.env'], 'Development', { kind: 'dotenv' }));
     expect(r.layers[0].kind).toBe('dotenv');

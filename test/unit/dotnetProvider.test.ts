@@ -68,12 +68,13 @@ describe('DotnetProvider.buildLayers', () => {
     }));
   });
 
-  it('marks the secrets JSON layer and the user secrets layer sensitive — other layers are not', async () => {
+  /** Validates what the provider knows beyond file names. Expected: only User Secrets is sensitive; the panel masks `appsettings.secrets.json` by its name. */
+  it('marks only the user secrets layer sensitive', async () => {
     const build = await make({ [SECRETS_PATH]: '{"A":"b"}' }, LOGGING_OS)
       .buildLayers(project('WebApp'), { profile: 'WebApp', environment: 'Development' });
     const sens = Object.fromEntries(build.layers.map((l) => [l.id, l.sensitive]));
     expect(sens).toEqual({
-      envHost: false, 'appsettings.json': false, 'appsettings.Development.json': false, 'appsettings.secrets.json': true,
+      envHost: false, 'appsettings.json': false, 'appsettings.Development.json': false, 'appsettings.secrets.json': false,
       userSecrets: true, envOs: false, envProfile: false, commandLine: false,
     });
   });

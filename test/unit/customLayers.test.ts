@@ -54,7 +54,6 @@ const STUB: ConfigProvider = {
 const FILES: Record<string, string> = {
   '/w/src/Api/config/local.yaml': 'Db:\n  Host: from-yaml\n---\nMode: yaml-doc2\n',
   '/w/src/Api/config/local.Development.json': '{ "Mode": "dev-json", "List": [1, 2] }',
-  '/w/src/Api/config/secrets.json': '{ "Plain": "hidden" }',
   '/w/src/Api/.env.custom': 'Db__Host=from-dotenv\n',
   '/w/src/Api/app.properties': 'db.host=from-properties\nservers[1]=b\n',
   '/w/src/Api/broken.json': '{ "a": ',
@@ -160,12 +159,11 @@ describe('withCustomLayers', () => {
   });
 
   /**
-   * Validates sensitivity. Expected: a path naming `secret` masks the whole layer by default; an
-   * explicit `sensitive: false` wins over that rule; `sensitive: true` masks any file.
+   * Validates the explicit `sensitive` setting on an ordinary file; `secretNamedFiles.test.ts` covers secret-named
+   * ones. Expected: `true` masks the whole layer.
    */
-  it('masks secret-named files unless sensitive is set', async () => {
-    expect((await build([{ path: 'config/secrets.json' }])).byKey.get('Plain')?.sensitive).toBe(true);
-    expect((await build([{ path: 'config/secrets.json', sensitive: false }])).byKey.get('Plain')?.sensitive).toBe(false);
+  it('masks any file with sensitive true', async () => {
+    expect((await build([{ path: 'config/local.yaml' }])).byKey.get('Db:Host')?.sensitive).toBe(false);
     expect((await build([{ path: 'config/local.yaml', sensitive: true }])).byKey.get('Db:Host')?.sensitive).toBe(true);
   });
 

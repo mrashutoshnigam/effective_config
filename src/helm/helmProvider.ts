@@ -1,7 +1,6 @@
 import * as path from 'node:path';
 import type { Diagnostic } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
-import { isSecretPattern } from '../sources/fileLayers';
 import type { FileSystem } from '../sources/fileSystem';
 import { CHART_FILE, DEFAULT_VALUES_FILE, listValuesFiles } from './projectDiscovery';
 import { parseSetValues } from './setValues';
@@ -115,6 +114,6 @@ export class HelmProvider implements ConfigProvider {
     const info: ValuesLayerInfo = { id: `${kind}:${index}`, label, kind, filePath };
     const { source, diagnostics: problems } = yamlValuesSource(info, text);
     diagnostics.push(...problems);
-    return { ...source, layer: { ...source.layer, sensitive: isSecretPattern(label) } };
+    return source;
   }
 }

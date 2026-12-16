@@ -143,19 +143,6 @@ describe('ViperProvider', () => {
    * Validates the config file alone. Expected: `config/config.yaml` found through the second search path,
    * values located there, and no other layer without a profile or environment variables.
    */
-  /**
-   * Validates the secret-file rule shared with Helm and the file layers of other languages. Expected:
-   * when Viper reads a config file whose path names "secret", its layer is sensitive, so every value from
-   * it is masked even when its key matches no mask pattern.
-   */
-  it('marks a config file whose path names secret as sensitive', async () => {
-    const fs = memoryFs({ '/g/go.mod': FIXTURE['/g/go.mod'], '/g/secrets/config.yaml': 'api:\n  url: https://x\n' });
-    const provider = make({ fs, settings: { ...DEFAULT_VIPER_SETTINGS, configPaths: ['secrets'] } });
-    const { build: b, byKey } = await build(provider, { environment: NO_OVERLAY });
-    expect(b.layers.map((l) => [l.label, l.sensitive])).toEqual([['secrets/config.yaml', true]]);
-    expect(byKey.get('api:url')?.sensitive).toBe(true);
-  });
-
   it('reads the config file Viper finds', async () => {
     const { build: b, byKey } = await build(make(), { environment: NO_OVERLAY });
     expect(b.layers.map((l) => l.label)).toEqual(['config/config.yaml']);
@@ -182,6 +169,27 @@ describe('ViperProvider', () => {
     expect(byKey.get('verbose')?.value).toBe('true');
     expect(byKey.has('unrelated')).toBe(false);
     expect(byKey.get('db:password')?.sensitive).toBe(true);
+  });
+
+  /**
+   * Validates a launch `envFile`. Expected: it is its own layer between the OS and `env`, located in the file; a
+   * later line wins over an earlier one; `env` wins over the file, and an empty `env` variable hides the file's,
+   * so the config value applies, as AllowEmptyEnv is off.
+   */
+  it('layers a launch envFile between the OS variables and env', async () => {
+    const launch = { name: 'A', type: 'go', envFile: '${workspaceFolder}/dev.env', env: { SERVER_PORT: '2', SERVER_HOST: '' } };
+    const files = {
+      '/g/.vscode/launch.json': JSON.stringify({ configurations: [launch] }),
+      '/g/dev.env': 'LOG_LEVEL=first\nLOG_LEVEL=file\nSERVER_PORT=1\nSERVER_HOST=file-host\n',
+    };
+    const { build: b, byKey } = await build(make({ osEnv: { LOG_LEVEL: 'os' } }, files), { profile: 'A', environment: NO_OVERLAY });
+    expect(b.layers.map((l) => [l.label, l.kind])).toEqual([
+      ['config/config.yaml', 'viperConfig'], ['Environment (OS)', 'envOs'], ['Env file (launch.json: A)', 'envFile'], ['launch.json env', 'envProfile'],
+    ]);
+    expect(byKey.get('log:level')).toMatchObject({ value: 'file', winner: { location: { filePath: path.join(DIR, 'dev.env'), line: 1 } } });
+    expect(byKey.get('server:port')?.value).toBe('2');
+    expect(byKey.get('server:port')?.overridden.map((c) => c.value)).toEqual(['8080', '1']);
+    expect(byKey.get('server:host')?.value).toBe('localhost');
   });
 
   /**

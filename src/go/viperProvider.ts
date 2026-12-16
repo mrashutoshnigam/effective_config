@@ -3,7 +3,6 @@ import { normalizeKey } from '../engine/keys';
 import type { Diagnostic, LayerEntry } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { parseDotenv } from '../sources/dotenv';
-import { isSecretPattern } from '../sources/fileLayers';
 import type { FileSystem } from '../sources/fileSystem';
 import { structuredValuesSource } from '../sources/structuredFiles';
 import { applyReplaceMerge, type ValueShape, type ValuesSource } from '../sources/structuredValues';
@@ -54,6 +53,18 @@ interface LaunchFile {
   diagnostics: Diagnostic[];
   /** Every launch.json path checked. */
   candidates: string[];
+}
+
+/** An environment variable: its value, and where it is written when a file sets it. */
+type Variable = Pick<LayerEntry, 'value' | 'location'>;
+
+/**
+ * Indexes plain variables by name.
+ * @param vars Values by name.
+ * @returns The variables, without locations.
+ */
+function variables(vars: Record<string, string>): Map<string, Variable> {
+  return new Map(Object.entries(vars).map(([name, value]) => [name, { value }]));
 }
 
 /**
@@ -207,14 +218,18 @@ export class ViperProvider implements ConfigProvider {
       const label = path.relative(project.dir, filePath).replace(/\\/g, '/');
       const read = structuredValuesSource({ id: `viperConfig:${index}`, label, kind: 'viperConfig', filePath }, text);
       diagnostics.push(...read.diagnostics);
-      sources.push({ ...read.source, layer: { ...read.source.layer, sensitive: isSecretPattern(label) } });
+      sources.push(read.source);
     }
 
     const profile = launch.configs.find((c) => c.name === selection.profile);
-    const profileEnv = profile ? await this.profileEnvironment(profile, diagnostics, watchPaths) : {};
+    const envFile = profile ? await this.readEnvFile(profile, diagnostics, watchPaths) : new Map<string, Variable>();
     const keys = this.settingKeys(sources);
-    sources.push(scalarSource('viperEnvOs', 'Environment (OS)', 'envOs', this.envEntries(keys, this.osVariables())));
-    sources.push(scalarSource('viperEnvProfile', 'launch.json env', 'envProfile', this.envEntries(keys, profileEnv)));
+    sources.push(scalarSource('viperEnvOs', 'Environment (OS)', 'envOs', this.envEntries(keys, variables(this.osVariables()))));
+    if (profile) {
+      const source = scalarSource('viperEnvFile', `Env file (launch.json: ${profile.name})`, 'envFile', this.envEntries(keys, envFile));
+      sources.push({ ...source, layer: { ...source.layer, filePath: profile.envFile } });
+      sources.push(scalarSource('viperEnvProfile', 'launch.json env', 'envProfile', this.envEntries(keys, variables(profile.env))));
+    }
     const flags = parseFlagArgs(profile?.args ?? []).map((f): LayerEntry => ({ key: f.name.split('.').join(':'), value: f.value }));
     sources.push(scalarSource('viperFlags', 'Flags (launch.json args)', 'commandLine', flags));
 
@@ -233,14 +248,15 @@ export class ViperProvider implements ConfigProvider {
   }
 
   /**
-   * Reads the variables a launch configuration gives the process: its `envFile`, then its `env`.
+   * Reads the `envFile` of a launch configuration.
    * @param profile The configuration.
    * @param diagnostics Receives a note for a missing `envFile`.
    * @param watchPaths Receives the `envFile` path.
-   * @returns The variables by name.
+   * @returns The file's variables by name, without those an empty variable in `env` replaces: Viper skips empty
+   * variables, so the file's value would wrongly win.
    */
-  private async profileEnvironment(profile: GoLaunchConfig, diagnostics: Diagnostic[], watchPaths: Set<string>): Promise<Record<string, string>> {
-    const vars: Record<string, string> = {};
+  private async readEnvFile(profile: GoLaunchConfig, diagnostics: Diagnostic[], watchPaths: Set<string>): Promise<Map<string, Variable>> {
+    const vars = new Map<string, Variable>();
     if (profile.envFile) {
       watchPaths.add(profile.envFile);
       const text = await this.options.fs.readFile(profile.envFile);
@@ -248,11 +264,13 @@ export class ViperProvider implements ConfigProvider {
         diagnostics.push({ severity: 'info', message: `envFile of '${profile.name}' not found` });
       } else {
         for (const entry of parseDotenv(text, profile.envFile).entries) {
-          vars[entry.name] = entry.value;
+          if (profile.env[entry.name] !== '') {
+            vars.set(entry.name, { value: entry.value, location: entry.location });
+          }
         }
       }
     }
-    return { ...vars, ...profile.env };
+    return vars;
   }
 
   /**
@@ -292,7 +310,7 @@ export class ViperProvider implements ConfigProvider {
    * @param vars The variables to look in.
    * @returns One entry per key whose variable is set.
    */
-  private envEntries(keys: string[], vars: Record<string, string>): LayerEntry[] {
+  private envEntries(keys: string[], vars: ReadonlyMap<string, Variable>): LayerEntry[] {
     const { envPrefix, envKeyReplacer } = this.options.settings;
     const entries: LayerEntry[] = [];
     for (const key of keys) {
@@ -301,9 +319,9 @@ export class ViperProvider implements ConfigProvider {
       if (envKeyReplacer) {
         name = name.split('.').join(envKeyReplacer);
       }
-      const value = vars[name];
-      if (value !== undefined && value !== '') {
-        entries.push({ key, value });
+      const variable = vars.get(name);
+      if (variable && variable.value !== '') {
+        entries.push({ key, ...variable });
       }
     }
     return entries;

@@ -30,6 +30,8 @@ export interface LayerEntry {
   location?: SourceLocation;
   /** Keys (`:` form) this value was expanded from, when it contains references to other keys. */
   references?: string[];
+  /** True when the value is secret although its layer is not, e.g. one substituted from a secret-named file. */
+  sensitive?: true;
 }
 
 /** One configuration source (file, env vars, command line) with its flattened entries. */
@@ -40,8 +42,13 @@ export interface Layer {
   label: string;
   /** Kind of source this layer represents. */
   kind: LayerKind;
-  /** True when values from this layer should be masked by default. */
+  /**
+   * True when values from this layer should be masked by default. False only means the provider knows no reason to:
+   * a secret-named `filePath` still masks the layer.
+   */
   sensitive: boolean;
+  /** True when the user said the file holds no secrets, so its name does not mask the layer. */
+  notSecret?: true;
   /** Backing file path, if the layer is file based. */
   filePath?: string;
   /** Flattened entries in source order. */

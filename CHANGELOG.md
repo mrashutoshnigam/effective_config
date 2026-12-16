@@ -49,6 +49,12 @@
 - "No project" messages no longer name specific languages.
 - Internal: `parseYamlLayer` reads YAML layers with line and column provenance (multiple documents, anchors, merge keys). No language uses it yet.
 
+### Fixed
+
+- Secret-named files are masked in every ecosystem. Values from Compose `env_file` and compose files, Spring `application-*` and launch `envFile` files, Kubernetes ConfigMap manifests, and files matched through `{env}` (`.env.secret`, `appsettings.secret.json`) were shown although the README promised that a file named `*secret*` is masked. Folder names inside the project now count everywhere.
+- Compose values substituted from a secret-named project env file, and Kubernetes `configMapKeyRef` values from a secret-named manifest, are masked.
+- Go: the `envFile` of a launch configuration is a layer of its own between the OS variables and `env`, with links to its lines.
+
 ## 0.2.0
 
 - Python provider: merges `.env`, `.env.{env}`, `.env.local` and `.env.{env}.local` with OS variables in python-dotenv order (OS wins by default, `fileOverridesOs` to flip).
