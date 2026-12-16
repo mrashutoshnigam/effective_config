@@ -40,7 +40,10 @@ export interface Layer {
   label: string;
   /** Kind of source this layer represents. */
   kind: LayerKind;
-  /** True when values from this layer should be masked by default. */
+  /**
+   * True when values from this layer should be masked by default. False only means the provider knows no reason to:
+   * a secret-named `filePath` still masks the layer.
+   */
   sensitive: boolean;
   /** Backing file path, if the layer is file based. */
   filePath?: string;

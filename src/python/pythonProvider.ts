@@ -125,8 +125,7 @@ export class PythonProvider extends DotenvProviderBase<PythonProviderOptions> {
         diagnostics.push(...read.diagnostics);
         vars.merge(read.vars);
         layers.push({
-          id: 'envFile', label: `Env file (launch.json: ${profile.name})`, kind: 'envFile',
-          sensitive: path.basename(profile.envFile).toLowerCase().includes('secret'),
+          id: 'envFile', label: `Env file (launch.json: ${profile.name})`, kind: 'envFile', sensitive: false,
           filePath: profile.envFile, entries: read.entries,
         });
       }

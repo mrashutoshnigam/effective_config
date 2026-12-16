@@ -229,7 +229,6 @@ export class SpringProvider implements ConfigProvider {
     if (envFile !== undefined) {
       layers.push({
         ...layer('envFile', `Env file (launch.json: ${config.name})`, envFile.entries.map((e): LayerEntry => ({ key: registry.envVarKey(e.name), value: e.value, location: e.location }))),
-        sensitive: path.basename(envFile.path).toLowerCase().includes('secret'),
         filePath: envFile.path,
       });
     }
