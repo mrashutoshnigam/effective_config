@@ -59,7 +59,7 @@ function propagateSensitivity(map: Map<string, Acc>, maskPatterns: string[], unm
  * @param layers Layers ordered lowest priority first.
  * @param maskPatterns Glob patterns whose matching keys are flagged sensitive.
  * @param options Allowlist and value shapes. A key matching `unmask` is not sensitive because of a pattern or a
- * value shape, but a sensitive layer and an expansion from a masked key still make it sensitive.
+ * value shape, but a sensitive layer or entry and an expansion from a masked key still make it sensitive.
  * @returns Merged entries sorted by key (per-segment .NET ordering).
  */
 export function mergeLayers(layers: Layer[], maskPatterns: string[], options: MaskOptions = {}): MergedEntry[] {
@@ -80,7 +80,7 @@ export function mergeLayers(layers: Layer[], maskPatterns: string[], options: Ma
         layerIndex,
         value: entry.value,
         location: entry.location,
-        sensitive: layer.sensitive
+        sensitive: layer.sensitive || entry.sensitive === true
           || (!isSensitiveKey(entry.key, unmask) && (isSensitiveKey(entry.key, maskPatterns) || matchesValueShape(entry.value, shapes))),
         ...(entry.references ? { references: [...entry.references] } : {}),
       });

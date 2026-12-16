@@ -4,7 +4,6 @@ import { delimitedNameToKey } from '../engine/keys';
 import type { Diagnostic, Layer, LayerEntry } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { parseDotenv } from '../sources/dotenv';
-import { isSecretPattern } from '../sources/fileLayers';
 import type { FileSystem } from '../sources/fileSystem';
 import { parseJsonLayer } from '../sources/jsonLayer';
 import { parseYamlLayer } from '../sources/yamlLayer';
@@ -262,7 +261,8 @@ class CustomLayersProvider implements ConfigProvider {
         id: `custom:${spec.index}`,
         label,
         kind: spec.kind,
-        sensitive: spec.sensitive ?? isSecretPattern(spec.path),
+        sensitive: spec.sensitive ?? false,
+        ...(spec.sensitive === false ? { notSecret: true as const } : {}),
         filePath,
         entries: parsed.entries,
       },

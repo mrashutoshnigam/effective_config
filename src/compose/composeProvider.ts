@@ -82,7 +82,7 @@ export class ComposeProvider implements ConfigProvider {
    */
   private async load(fs: FileSystem, project: ProjectInfo, envDir: string, envFile: string, envDirNames: string[]): Promise<LoadedProject> {
     const { osEnv, files: settingFiles, platform } = this.options;
-    const scope = await readComposeScope(fs, envDir, envFile, osEnv);
+    const scope = await readComposeScope(fs, envDir, envFile, osEnv, project.dir);
     // Default discovery lists the primary file's directory, which is usually the env file's directory.
     const listing = path.dirname(project.projectFile) === envDir ? envDirNames : undefined;
     const set = await resolveComposeFiles(fs, project.projectFile, settingFiles, scope.vars, platform, listing);
@@ -254,7 +254,7 @@ export class ComposeProvider implements ConfigProvider {
       diagnostics.push({ severity: ref.required ? 'error' : 'info', message: `env file not found: ${label}`, location: ref.location });
       return undefined;
     }
-    const { entries, diagnostics: problems } = readComposeEnvFile(text, ref.path, scope, parsed, loaded.scope.expandedFrom);
+    const { entries, diagnostics: problems } = readComposeEnvFile(text, ref.path, scope, parsed, loaded.scope.origins);
     diagnostics.push(...problems);
     return { id: `composeEnvFile:${index}`, label, kind: 'composeEnvFile', sensitive: false, filePath: ref.path, entries };
   }
@@ -295,7 +295,7 @@ export class ComposeProvider implements ConfigProvider {
    * @param diagnostics Receives an info per variable left unset.
    * @returns The layer entries.
    */
-  private environmentEntries(items: EnvironmentItem[], { vars, expandedFrom }: ComposeScope, diagnostics: Diagnostic[]): LayerEntry[] {
+  private environmentEntries(items: EnvironmentItem[], { vars, origins }: ComposeScope, diagnostics: Diagnostic[]): LayerEntry[] {
     const entries: LayerEntry[] = [];
     for (const item of items) {
       if (item.raw === null) {
@@ -303,11 +303,11 @@ export class ComposeProvider implements ConfigProvider {
         if (value === undefined) {
           diagnostics.push({ severity: 'info', message: `${item.name} is not set in the shell or the env file; Compose leaves it unset`, location: item.location });
         } else {
-          entries.push(inheritedEntry(item.name, value, item.location, expandedFrom));
+          entries.push(inheritedEntry(item.name, value, item.location, origins));
         }
         continue;
       }
-      entries.push(interpolatedEntry(item.name, interpolate(item.raw, (n) => vars.get(n)), item.location, expandedFrom));
+      entries.push(interpolatedEntry(item.name, interpolate(item.raw, (n) => vars.get(n)), item.location, origins));
     }
     return entries;
   }

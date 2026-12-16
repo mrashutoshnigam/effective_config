@@ -5,6 +5,7 @@ import { DEFAULT_ENV_FILES, DEFAULT_ENV_NAME_VARIABLES } from '../../src/python/
 import { nodeFileSystem, type FileSystem } from '../../src/sources/fileSystem';
 import { mergeLayers } from '../../src/engine/merge';
 import type { ProjectInfo } from '../../src/provider';
+import { markSecretFiles } from '../../src/sources/secretFiles';
 
 const FIXTURES = path.resolve(__dirname, '../fixtures');
 const PYAPP = path.join(FIXTURES, 'PyApp');
@@ -190,7 +191,7 @@ describe('PythonProvider.buildLayers', () => {
     const b = await make({ fs: overlayFs({
       [LAUNCH]: text, [path.join(PYAPP, 'secrets.env')]: 'X=1\n', [path.join(PYAPP, '.env')]: 'Y=${X}\nZ=plain\n',
     }) }).buildLayers(project(), { profile: 'p', environment: 'development' });
-    const keys = sensitiveKeys(b.layers);
+    const keys = sensitiveKeys(markSecretFiles(b.layers, PYAPP));
     expect(keys).toContain('Y');
     expect(keys).toContain('X');
     expect(keys).not.toContain('Z');
@@ -232,22 +233,6 @@ describe('PythonProvider.buildLayers', () => {
     expect(build.layers.map((l) => l.id)).not.toContain('envFile');
     expect(build.layers.map((l) => l.id)).toContain('envProfile');
     expect(build.watchPaths).toContain(path.join(PYAPP, '.env.nothere'));
-  });
-
-  it('marks the envFile layer sensitive when its file name contains secret — case-insensitive', async () => {
-    const text = '{"configurations":[{"name":"py","type":"python","envFile":"${workspaceFolder}/PyApp/.env.SECRETS"}]}';
-    const b = await make({ fs: overlayFs({ [LAUNCH]: text, [path.join(PYAPP, '.env.SECRETS')]: 'K=v\n' }) })
-      .buildLayers(project(), { profile: 'py', environment: 'development' });
-    expect(b.layers.find((l) => l.id === 'envFile')?.sensitive).toBe(true);
-    expect(b.layers.find((l) => l.id === '.env')?.sensitive).toBe(false);
-  });
-
-  it('marks a file layer sensitive when its pattern contains secret', async () => {
-    const b = await make({
-      envFiles: ['.env', '.env.secrets'],
-      fs: overlayFs({ [path.join(PYAPP, '.env.secrets')]: 'S=1\n' }, { [PYAPP]: ['.env', '.env.secrets'] }),
-    }).buildLayers(project(), NO_PROFILE);
-    expect(b.layers.map((l) => [l.id, l.sensitive])).toEqual([['.env', false], ['.env.secrets', true]]);
   });
 
   it("nestedDelimiter '' keeps keys flat", async () => {

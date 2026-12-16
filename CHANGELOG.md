@@ -53,6 +53,12 @@
 
 - Faster panels: opening a panel in a large workspace searches once for the project files of all languages (Kubernetes keeps its own search), and large JSON files and merges are read and masked faster.
 
+### Fixed
+
+- Secret-named files are masked in every ecosystem. Values from Compose `env_file` and compose files, Spring `application-*` and launch `envFile` files, Kubernetes ConfigMap manifests, and files matched through `{env}` (`.env.secret`, `appsettings.secret.json`) were shown although the README promised that a file named `*secret*` is masked. Folder names inside the project now count everywhere.
+- Compose values substituted from a secret-named project env file, and Kubernetes `configMapKeyRef` values from a secret-named manifest, are masked.
+- Go: the `envFile` of a launch configuration is a layer of its own between the OS variables and `env`, with links to its lines.
+
 ## 0.2.0
 
 - Python provider: merges `.env`, `.env.{env}`, `.env.local` and `.env.{env}.local` with OS variables in python-dotenv order (OS wins by default, `fileOverridesOs` to flip).

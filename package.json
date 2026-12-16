@@ -385,7 +385,7 @@
             "type": "string"
           },
           "default": [],
-          "description": "Case-insensitive globs of keys (':' between segments) never masked by maskPatterns, maskPatternsByEcosystem or maskValueShapes. A key from a secret layer (User Secrets, a file named *secret*, a custom layer marked sensitive) or expanded from a masked key stays masked."
+          "description": "Case-insensitive globs of keys (':' between segments) never masked by maskPatterns, maskPatternsByEcosystem or maskValueShapes. A key from a secret layer (User Secrets, a file whose path contains 'secret', a custom layer marked sensitive) or expanded from a masked key stays masked."
         },
         "effectiveConfig.maskPatternsByEcosystem": {
           "type": "object",

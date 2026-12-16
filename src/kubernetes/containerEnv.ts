@@ -1,4 +1,5 @@
 import type { Diagnostic, Layer, LayerEntry } from '../engine/types';
+import { isSecretNamed } from '../sources/secretFiles';
 import type { ContainerSpec, DataKind, DataObject, DataValue, EnvVarSpec } from './manifests';
 
 /** Namespace an object without `metadata.namespace` is applied to by default. */
@@ -91,9 +92,10 @@ function findObject(resources: readonly DataObject[], kind: DataKind, name: stri
  * is kept. References resolve in the pod's namespace, as the kubelet does.
  * @param container The container.
  * @param resources ConfigMaps and Secrets of the folder.
+ * @param projectDir Manifest folder, which decides whether a ConfigMap's file is secret-named.
  * @returns The layers and the diagnostics for missing objects or keys.
  */
-export function buildContainerLayers(container: ContainerSpec, resources: readonly DataObject[]): ContainerLayers {
+export function buildContainerLayers(container: ContainerSpec, resources: readonly DataObject[], projectDir: string): ContainerLayers {
   const namespace = container.namespace ?? DEFAULT_NAMESPACE;
   const diagnostics: Diagnostic[] = [];
   const defined = new Map<string, string>();
@@ -151,7 +153,8 @@ export function buildContainerLayers(container: ContainerSpec, resources: readon
         missing(`${item.name}: ${kind}/${source.name} has no key ${source.key}`, source.optional, item.location);
         continue;
       }
-      entry = { key: item.name, value: data.value, ...at };
+      // The entry sits in the container's layer, so the file name of the object has to be checked here.
+      entry = { key: item.name, value: data.value, ...at, ...(isSecretNamed(projectDir, object.filePath) ? { sensitive: true as const } : {}) };
     }
     defined.set(item.name, entry.value ?? '');
     const sensitive = source.kind === 'secretKeyRef';

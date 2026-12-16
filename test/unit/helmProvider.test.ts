@@ -180,15 +180,6 @@ describe('HelmProvider.buildLayers', () => {
   });
 
   /**
-   * Validates that a values file named for secrets is masked as a whole. Expected: the layer is
-   * sensitive.
-   */
-  it('marks values files named for secrets as sensitive', async () => {
-    const { build: b } = await build(make(), { environment: 'values-secrets.yaml' });
-    expect(b.layers[1].sensitive).toBe(true);
-  });
-
-  /**
    * Validates missing files. Expected: a missing `-f` file or overlay is an error (Helm fails), a chart
    * without `values.yaml` is an info and still applies the overlays.
    */

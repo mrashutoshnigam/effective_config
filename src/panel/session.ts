@@ -8,6 +8,7 @@ import { buildTree } from '../engine/tree';
 import type { Diagnostic, MergedEntry, SourceLocation } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { applyDefaultEnvironment } from '../discovery';
+import { markSecretFiles } from '../sources/secretFiles';
 import { copyText, exportText } from './actions';
 import type { CompareTarget, ViewNode, ViewState } from './messages';
 import { nextSelection, type SelectMessage } from './selection';
@@ -293,9 +294,9 @@ export class PanelSession {
     };
   }
 
-  /** Merges the layers of a build with the mask rules of a project. */
+  /** Merges the layers of a build with the mask rules of a project, including the one for secret-named files. */
   private merge(build: LayerBuild, project: ProjectInfo): MergedEntry[] {
-    return mergeLayers(build.layers, this.deps.maskPatterns(project), this.deps.maskOptions?.());
+    return mergeLayers(markSecretFiles(build.layers, project.dir), this.deps.maskPatterns(project), this.deps.maskOptions?.());
   }
 
   /**

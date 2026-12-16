@@ -29,7 +29,7 @@ const pod = (container: string, namespace?: string): ManifestSet => {
  * @returns The build, merged values by key and merged entries.
  */
 const env = (set: ManifestSet) => {
-  const build = buildContainerLayers(set.containers[0], set.resources);
+  const build = buildContainerLayers(set.containers[0], set.resources, '/k');
   const merged = mergeLayers(build.layers, ['*PASSWORD*']);
   return { build, merged, values: Object.fromEntries(merged.map((e) => [e.key, e.value])) };
 };

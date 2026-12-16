@@ -36,11 +36,6 @@ export interface ParsedFileLayer {
   diagnostics: Diagnostic[];
 }
 
-/** Default sensitivity rule: a pattern naming "secret" marks its whole layer as sensitive. */
-export function isSecretPattern(pattern: string): boolean {
-  return pattern.toLowerCase().includes('secret');
-}
-
 /** Input of {@link readFileLayers}. */
 export interface FileLayerRequest {
   /** File system used for the directory listing and the reads. */
@@ -58,8 +53,6 @@ export interface FileLayerRequest {
    * from earlier files (for example variable expansion).
    */
   parse(text: string, filePath: string): ParsedFileLayer;
-  /** Decides whether a layer is sensitive from its pattern; defaults to {@link isSecretPattern}. */
-  isSensitive?(pattern: string): boolean;
 }
 
 /** Layers, diagnostics and watch paths produced by {@link readFileLayers}. */
@@ -81,7 +74,6 @@ export interface FileLayerResult {
  */
 export async function readFileLayers(request: FileLayerRequest): Promise<FileLayerResult> {
   const { fs, dir, patterns, environment, kind, parse } = request;
-  const isSensitive = request.isSensitive ?? isSecretPattern;
   const layers: Layer[] = [];
   const diagnostics: Diagnostic[] = [];
   const watchPaths: string[] = [];
@@ -113,7 +105,7 @@ export async function readFileLayers(request: FileLayerRequest): Promise<FileLay
       id: match.fileName,
       label: match.fileName,
       kind,
-      sensitive: isSensitive(match.pattern),
+      sensitive: false,
       filePath,
       entries: parsed.entries,
     });

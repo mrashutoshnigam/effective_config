@@ -200,7 +200,7 @@ The run mode comes from `RUN_MODE`, then `APP_ENV` (`effectiveConfig.rust.enviro
 - **`path`** is relative to the project folder, or absolute. `{env}` is the selected environment. A missing file is watched and an info says it was not found. A file outside the workspace folder is read, and an info names it.
 - **`format`** is `json`, `yaml`, `dotenv` or `properties`. When omitted, it comes from the file name (`.json`, `.yaml`/`.yml`, `.properties`, `.env` or `.env.*`). Dotenv names split into keys on the project's separator (`__` for .NET), without variable expansion. Properties names split on `.`, with `[n]` as an index.
 - **`priority`** places the layer: `highest` (default, above the command line), `lowest`, `after:<kind>` (after the last built-in layer of that kind) or `before:<kind>` (before the first). Kinds include `json`, `userSecrets`, `envHost`, `envOs`, `envProfile`, `commandLine` and `dotenv`. When no built-in layer has the kind, the layer goes on top with an info. Custom layers at the same place keep the setting's order, the later one higher.
-- **`sensitive`** masks the whole layer. When omitted, a path containing `secret` masks it, as for other file layers.
+- **`sensitive`** masks the whole layer. When omitted, a path containing `secret` masks it, as for other file layers; `false` shows it.
 - **`projects`** limits the entry to project folders matching these globs, relative to the workspace folder (`.` is the folder itself). Folder settings in a multi-root workspace apply to that folder's projects only.
 - **`kind`** is recorded on the layer, `custom` by default.
 
@@ -212,7 +212,7 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 | --- | --- | --- |
 | `effectiveConfig.compose.files` | `[]` | Compose files to load, lowest first, like `docker compose -f`, relative to the project folder. A listed file that does not exist is an error. Empty uses `COMPOSE_FILE` or the default compose file and its override. Can be set per folder. |
 | `effectiveConfig.dotnet.hostEnvVars` | `true` | Also show `ASPNETCORE_*` and `DOTNET_*` variables without their prefix, in the lowest layer, as the .NET host loads them. Can be set per folder. |
-| `effectiveConfig.dotnet.jsonLayers` | `["appsettings.json", "appsettings.{env}.json", "appsettings.secrets.json"]` | JSON layers, lowest first. `{env}` = selected environment. A pattern containing `secret` is treated as sensitive. |
+| `effectiveConfig.dotnet.jsonLayers` | `["appsettings.json", "appsettings.{env}.json", "appsettings.secrets.json"]` | JSON layers, lowest first. `{env}` = selected environment. A file whose path contains `secret` is masked as a whole. |
 | `effectiveConfig.dotnet.switchMappings` | `{}` | Configuration key by command-line switch, as passed to `AddCommandLine(args, switchMappings)`. An invalid entry is skipped with a warning. Can be set per folder. |
 | `effectiveConfig.dotnet.userSecrets` | `true` | Load user secrets in Development. Turn off for apps that do not load them. Can be set per folder. |
 | `effectiveConfig.go.viper.configName` | `"config"` | Viper config file name without extension, as `viper.SetConfigName`. Can be set per folder. |
@@ -234,7 +234,7 @@ A custom layer merges key by key, like every other layer, so in Helm, Viper and 
 | `effectiveConfig.osEnv.mode` | `"filtered"` | Which OS variables the OS layer shows: `filtered` (each language's own relevance rules, plus `osEnv.include`), `all`, or `none`. The OS environment still selects the environment and resolves placeholders in every mode. `all` can show secrets whose names no mask pattern matches (for example `DATABASE_URL`): add them to `maskPatterns` or `osEnv.exclude`. Without an OS layer, a custom layer placed `before:envOs` or `after:envOs` goes highest. |
 | `effectiveConfig.osEnv.include` | `[]` | Case-insensitive globs of variable names to show in `filtered` mode even when the language finds them irrelevant. |
 | `effectiveConfig.osEnv.exclude` | `[]` | Case-insensitive globs of variable names never shown, in any mode other than `none`; wins over `osEnv.include`. |
-| `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |
+| `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A file whose path contains `secret` is masked as a whole. |
 | `effectiveConfig.python.fileOverridesOs` | `false` | When true, env files override OS variables. |
 | `effectiveConfig.python.envPrefixes` | `[]` | OS variables with these prefixes are shown even when no file defines them. |
 | `effectiveConfig.python.nestedDelimiter` | `"__"` | Splits keys into the tree; empty string for flat keys. |
@@ -256,7 +256,9 @@ An invalid `export`, `refresh` or `watch` value falls back to its default, and t
 
 ### Masking precedence
 
-A value is masked when its layer is sensitive (User Secrets, a file named `*secret*`, a custom layer with `sensitive: true`), or its key matches `maskPatterns` or the ecosystem's `maskPatternsByEcosystem`, or its value matches an enabled `maskValueShapes` shape, or it was expanded from a masked key. `unmaskPatterns` removes the pattern and value-shape reasons for the keys it matches, and nothing else: a secret layer stays masked, and a value expanded from a masked key stays masked unless that key is allowlisted too. Copy and export follow the same rules; a masked value reaches neither the webview nor a copy until revealed.
+A value is masked when its layer is sensitive (User Secrets, a Kubernetes `Secret`, a secret-named file, a custom layer with `sensitive: true`), or it was taken from a secret-named file into another one (Compose substitution, Kubernetes `configMapKeyRef`), or its key matches `maskPatterns` or the ecosystem's `maskPatternsByEcosystem`, or its value matches an enabled `maskValueShapes` shape, or it was expanded from a masked key. `unmaskPatterns` removes the pattern and value-shape reasons for the keys it matches, and nothing else: a secret layer stays masked, and a value expanded from a masked key stays masked unless that key is allowlisted too. Copy and export follow the same rules; a masked value reaches neither the webview nor a copy until revealed.
+
+A file is secret-named, in every ecosystem, when its path relative to the project contains `secret` in any case: `.env.secret`, `application-secrets.yml`, `secrets/app.env`. Folders above the project do not count. Everything in such a file is masked, harmless values too; to show one, reveal it. Only a custom layer can opt out, with `sensitive: false`.
 
 Key globs use `:` between segments in every ecosystem, also where the panel shows dots: `spring:datasource:*`, not `spring.datasource.*`.
 
