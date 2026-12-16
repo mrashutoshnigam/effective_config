@@ -1,7 +1,7 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { excludeGlob, isIgnoredBelowRoot } from '../discovery';
+import { isIgnoredBelowRoot } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
 import { currentSettings, ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import type { ProjectInfo } from '../provider';
@@ -16,19 +16,17 @@ const DOTNET_KIND = 'dotnet';
 export const IGNORED_FOLDERS: readonly string[] = ['bin', 'obj', 'node_modules'];
 
 /**
- * Discovers .NET projects in the workspace: `.csproj` files whose directory contains `appsettings.json`.
+ * Discovers .NET projects: `.csproj` files whose directory contains `appsettings.json`.
+ * @param markers Marker files of every ecosystem.
  * @returns The discovered projects, sorted by name.
  */
-async function discoverDotnetProjects(): Promise<ProjectInfo[]> {
+async function discoverDotnetProjects(markers: string[]): Promise<ProjectInfo[]> {
   const ignored = ignoredFolders(IGNORED_FOLDERS);
   const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-  // findFiles matches excludes case-sensitively on Linux, so the names are checked again here.
-  const uris = (await vscode.workspace.findFiles('**/*.csproj', excludeGlob(ignored))).filter(
-    (uri) => !isIgnoredBelowRoot(path.dirname(uri.fsPath), roots, ignored),
-  );
+  const projectFiles = markers.filter((file) => /\.csproj$/i.test(file) && !isIgnoredBelowRoot(path.dirname(file), roots, ignored));
   const projects: ProjectInfo[] = [];
-  for (const uri of uris) {
-    const dir = path.dirname(uri.fsPath);
+  for (const projectFile of projectFiles) {
+    const dir = path.dirname(projectFile);
     let names: [string, vscode.FileType][];
     try {
       names = await vscode.workspace.fs.readDirectory(vscode.Uri.file(dir));
@@ -37,10 +35,10 @@ async function discoverDotnetProjects(): Promise<ProjectInfo[]> {
     }
     if (names.some(([name]) => name.toLowerCase() === 'appsettings.json')) {
       projects.push({
-        id: uri.fsPath,
-        name: path.basename(uri.fsPath, path.extname(uri.fsPath)),
+        id: projectFile,
+        name: path.basename(projectFile, path.extname(projectFile)),
         dir,
-        projectFile: uri.fsPath,
+        projectFile,
         kind: DOTNET_KIND,
       });
     }
@@ -52,8 +50,9 @@ async function discoverDotnetProjects(): Promise<ProjectInfo[]> {
 export const DOTNET_ECOSYSTEM: Ecosystem = {
   kind: DOTNET_KIND,
   tag: '[.NET]',
+  markers: ['*.csproj'],
   /** @inheritdoc */
-  discover: () => discoverDotnetProjects(),
+  discover: (_found, markers) => discoverDotnetProjects(markers),
   /** @inheritdoc */
   createProvider: (project) =>
     new DotnetProvider({

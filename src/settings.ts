@@ -3,7 +3,6 @@ import { EXPORT_FORMATS, type ExportFormat } from './engine/export';
 import type { Diagnostic } from './engine/types';
 import { MASK_SHAPES, type MaskShape } from './engine/valueShape';
 import { DEFAULT_ENV_FILES, DEFAULT_ENV_NAME_VARIABLES } from './python/environments';
-import { PYTHON_MARKERS } from './python/projectDiscovery';
 import { DEFAULT_OS_ENV_POLICY, type OsEnvMode, type OsEnvPolicy } from './sources/osEnvPolicy';
 
 /** Reads values of the `effectiveConfig` settings section by key relative to that section. */
@@ -259,9 +258,4 @@ export function readSettings(source: SettingsSource): Settings {
     watch: { extraGlobs: extraGlobs(source, d.watch.extraGlobs, diagnostics) },
     diagnostics,
   };
-}
-
-/** Glob of files marking a Python project. */
-export function pythonMarkerGlob(): string {
-  return `**/{${PYTHON_MARKERS.join(',')}}`;
 }

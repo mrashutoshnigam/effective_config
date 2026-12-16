@@ -14,9 +14,6 @@ export const UNSET_ENVIRONMENT = '(unset)';
 /** Folder names under which `artisan` files are not projects (compared case-insensitively). */
 export const IGNORED_FOLDERS: readonly string[] = ['vendor', 'node_modules', '.git'];
 
-/** Workspace glob matching every `artisan` file. */
-export const LARAVEL_MARKER_GLOB = `**/${ARTISAN_FILE}`;
-
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.

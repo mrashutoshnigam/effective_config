@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { resolveIgnored } from './discovery';
+import { excludeGlob, resolveIgnored } from './discovery';
 import { readSettings, type Settings, type SettingsSource } from './settings';
 
 /** Returns a copy of `process.env` without undefined values. */
@@ -41,4 +41,17 @@ export function currentSettings(scope?: vscode.Uri): Settings {
  */
 export function ignoredFolders(defaults: readonly string[]): readonly string[] {
   return resolveIgnored(currentSettings().discovery.ignoredFolders, defaults);
+}
+
+/**
+ * Finds the marker files of all ecosystems with one workspace search.
+ * @param patterns Glob patterns without braces, matched at any depth.
+ * @returns Absolute paths. Without `effectiveConfig.discovery.ignoredFolders` only `node_modules` is skipped, the one
+ * folder every ecosystem ignores by default.
+ */
+export async function findMarkerFiles(patterns: readonly string[]): Promise<string[]> {
+  // Rails markers lie in `config`; excluding that name here would hide all applications. The finders still check it.
+  const skipped = ignoredFolders(['node_modules']).filter((f) => f.toLowerCase() !== 'config');
+  const uris = await vscode.workspace.findFiles(`**/{${patterns.join(',')}}`, excludeGlob(skipped));
+  return uris.map((u) => u.fsPath);
 }

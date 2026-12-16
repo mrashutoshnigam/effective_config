@@ -301,7 +301,7 @@ Styled HTML versions are listed below. The links open them through [htmlpreview.
 ## Adding a language provider
 
 1. Create a folder `src/<language>/` with a `ConfigProvider`. For dotenv-style languages, extend `DotenvProviderBase` (`src/sources/dotenvProviderBase.ts`) and implement `describe`; it provides environment detection, and `src/sources/dotenvEnvironments.ts` lists environments and watch globs. Override `readProcessEnvironment` if something other than the OS sets process variables.
-2. Export an `Ecosystem` from that folder (`src/<language>/ecosystem.ts`): its kind, picker tag, discovery and provider factory.
+2. Export an `Ecosystem` from that folder (`src/<language>/ecosystem.ts`): its kind, picker tag, marker files, discovery and provider factory. One search finds the marker files of all languages; `discover` receives every match, so it must pick its own files by name and check its ignored folders.
 3. Add it to `ECOSYSTEMS` in `src/hostEcosystems.ts`, before Python: Python's fallback project gives way to projects the earlier ecosystems found.
 
 Everything else stays in the folder: layers may use their own `kind`, and settings are read with `settingsSource()` from `src/hostServices.ts`. Shared modules such as `src/sources/` and `src/hostServices.ts` may gain backward-compatible, language-neutral options when a language needs them; existing callers must keep working unchanged. The one exception is the VS Code manifest: new settings and Explorer or editor-title triggers for other file names must be declared in `package.json`.

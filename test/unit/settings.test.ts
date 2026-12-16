@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { EXPORT_FORMATS } from '../../src/engine/export';
-import { DEFAULT_SETTINGS, MAX_DEBOUNCE_MS, maskPatternsFor, pythonMarkerGlob, readSettings, type SettingsSource } from '../../src/settings';
-import { PYTHON_MARKERS } from '../../src/python/projectDiscovery';
+import { DEFAULT_SETTINGS, MAX_DEBOUNCE_MS, maskPatternsFor, readSettings, type SettingsSource } from '../../src/settings';
 
 /** Builds a settings source over a plain key → value map (keys relative to the `effectiveConfig` section). */
 function source(values: Record<string, unknown>): SettingsSource {
@@ -208,12 +207,5 @@ describe('maskPatternsFor', () => {
     const s = { ...DEFAULT_SETTINGS, maskPatterns: ['*Key*'], maskPatternsByEcosystem: { python: ['*DSN*'] } };
     expect(maskPatternsFor(s, 'python')).toEqual(['*Key*', '*DSN*']);
     expect(maskPatternsFor(s, 'dotnet')).toEqual(['*Key*']);
-  });
-});
-
-describe('discovery globs', () => {
-  it('builds the marker glob from the marker file list', () => {
-    expect(pythonMarkerGlob()).toBe(`**/{${PYTHON_MARKERS.join(',')}}`);
-    expect(pythonMarkerGlob()).toBe('**/{pyproject.toml,requirements.txt,setup.py,setup.cfg,Pipfile}');
   });
 });

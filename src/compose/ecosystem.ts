@@ -1,10 +1,10 @@
 import * as vscode from 'vscode';
-import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
 import { ignoredFolders, osEnvironment, settingsSource } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
+import { PRIMARY_COMPOSE_FILES } from './composeFiles';
 import { ComposeProvider } from './composeProvider';
-import { COMPOSE_KIND, COMPOSE_MARKER_GLOB, findComposeProjects, ownsComposeFileName, IGNORED_FOLDERS } from './projectDiscovery';
+import { COMPOSE_KIND, findComposeProjects, ownsComposeFileName, IGNORED_FOLDERS } from './projectDiscovery';
 import { readComposeSettings } from './settings';
 
 /**
@@ -14,12 +14,12 @@ import { readComposeSettings } from './settings';
 export const COMPOSE_ECOSYSTEM: Ecosystem = {
   kind: COMPOSE_KIND,
   tag: '[Compose]',
+  markers: PRIMARY_COMPOSE_FILES,
   /** @inheritdoc */
-  async discover() {
+  async discover(_found, markers) {
     const ignored = ignoredFolders(IGNORED_FOLDERS);
     const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-    const markers = await vscode.workspace.findFiles(COMPOSE_MARKER_GLOB, excludeGlob(ignored));
-    return findComposeProjects(markers.map((u) => u.fsPath), ignored, roots);
+    return findComposeProjects(markers, ignored, roots);
   },
   /** @inheritdoc */
   createProvider(project) {
