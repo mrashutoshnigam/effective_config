@@ -129,6 +129,7 @@ const CASES: Case[] = [
   },
   ...([
     ['envFrom ConfigMap', '          envFrom:\n            - configMapRef: {name: c}\n'],
+    ['configMapKeyRef', '          env:\n            - {name: URL, valueFrom: {configMapKeyRef: {name: c, key: URL}}}\n'],
   ]).map(([via, container]): Case => ({
     ecosystem: 'kubernetes', via, key: 'URL',
     files: (w) => ({ 'web.yaml': deployment(container), [`${w}.yaml`]: `kind: ConfigMap\nmetadata: {name: c}\ndata: {URL: ${CANARY}}\n` }),
