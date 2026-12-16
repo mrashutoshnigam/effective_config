@@ -1,4 +1,5 @@
 import { normalizeKey } from '../engine/keys';
+import type { ExportFormat } from '../engine/export';
 import type { MaskOptions } from '../engine/mask';
 import { mergeLayers } from '../engine/merge';
 import { buildTree } from '../engine/tree';
@@ -240,10 +241,10 @@ export class PanelSession {
 
   /**
    * Renders the merged configuration for export.
-   * @param format `json` or `env`.
+   * @param format Format to export in.
    * @param revealAll True to include sensitive values in plain text (the caller must have confirmed).
    */
-  exportContent(format: 'json' | 'env', revealAll: boolean): string {
+  exportContent(format: ExportFormat, revealAll: boolean): string {
     return exportText(this.entries, format, revealAll, this.description?.envVarSeparator, this.description?.keyStyle);
   }
 

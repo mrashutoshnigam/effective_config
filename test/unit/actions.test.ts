@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { copyText, exportText } from '../../src/panel/actions';
+import { copyText, exportChoices, exportText } from '../../src/panel/actions';
+import { EXPORT_FORMATS } from '../../src/engine/export';
 import type { MergedEntry } from '../../src/engine/types';
 
 /** Builds a MergedEntry with the given key, value and optional sensitivity. */
@@ -50,7 +51,27 @@ describe('copyText', () => {
   });
 });
 
+describe('exportChoices', () => {
+  /** Validates that each default format is offered first, always masked, so Enter never reveals secrets. */
+  it.each(EXPORT_FORMATS)('offers the default format %s first, masked', (format) => {
+    expect(exportChoices(format)[0]).toMatchObject({ format, revealAll: false });
+  });
+
+  /** Validates that reordering loses nothing: every format stays available masked and revealed, once each. */
+  it.each(EXPORT_FORMATS)('keeps every choice exactly once when %s is the default', (format) => {
+    const offered = exportChoices(format).map((c) => `${c.format} ${c.revealAll}`);
+    expect(offered.sort()).toEqual(EXPORT_FORMATS.flatMap((f) => [`${f} false`, `${f} true`]).sort());
+  });
+});
+
 describe('exportText', () => {
+  /** Validates that flat JSON masks sensitive values unless everything is revealed. */
+  it('masks sensitive values as *** in flat format unless revealAll is true', () => {
+    const entries = [M('Db:Password', 'x', { sensitive: true }), M('A:B', '1')];
+    expect(JSON.parse(exportText(entries, 'flat', false))).toEqual({ 'Db:Password': '***', 'A:B': '1' });
+    expect(JSON.parse(exportText(entries, 'flat', true))).toEqual({ 'Db:Password': 'x', 'A:B': '1' });
+  });
+
   it('masks sensitive values as *** in env format when revealAll is false', () => {
     expect(exportText([M('Db:Password', 'x', { sensitive: true })], 'env', false)).toBe('Db__Password=***');
   });
