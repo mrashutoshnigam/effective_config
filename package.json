@@ -2,7 +2,7 @@
   "name": "effective-config",
   "displayName": "Effective Config Viewer",
   "description": "Shows the merged .NET appsettings, Python .env, Node .env, Spring Boot application.properties/yml, Docker Compose service, Helm values, Kubernetes container env, Laravel, Rails, Go Viper or Rust config-rs configuration for a chosen environment, with the source of every value.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "mrashutoshnigam",
   "icon": "media/icon.png",
   "repository": {
@@ -215,7 +215,11 @@
         },
         "effectiveConfig.export.defaultFormat": {
           "type": "string",
-          "enum": ["json", "flat", "env"],
+          "enum": [
+            "json",
+            "flat",
+            "env"
+          ],
           "enumDescriptions": [
             "Nested JSON.",
             "One flat JSON object keyed by full key path.",
@@ -286,7 +290,11 @@
         },
         "effectiveConfig.osEnv.mode": {
           "type": "string",
-          "enum": ["filtered", "all", "none"],
+          "enum": [
+            "filtered",
+            "all",
+            "none"
+          ],
           "enumDescriptions": [
             "Each language shows only the OS variables relevant to its configuration (plus osEnv.include).",
             "Show every OS variable (minus osEnv.exclude).",
@@ -390,17 +398,72 @@
         "effectiveConfig.maskPatternsByEcosystem": {
           "type": "object",
           "properties": {
-            "dotnet": { "type": "array", "items": { "type": "string" } },
-            "python": { "type": "array", "items": { "type": "string" } },
-            "node": { "type": "array", "items": { "type": "string" } },
-            "spring": { "type": "array", "items": { "type": "string" } },
-            "compose": { "type": "array", "items": { "type": "string" } },
-            "helm": { "type": "array", "items": { "type": "string" } },
-            "kubernetes": { "type": "array", "items": { "type": "string" } },
-            "laravel": { "type": "array", "items": { "type": "string" } },
-            "rails": { "type": "array", "items": { "type": "string" } },
-            "go": { "type": "array", "items": { "type": "string" } },
-            "rust": { "type": "array", "items": { "type": "string" } }
+            "dotnet": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "python": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "node": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "spring": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "compose": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "helm": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kubernetes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "laravel": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "rails": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "go": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "rust": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           },
           "additionalProperties": false,
           "default": {},
@@ -410,7 +473,10 @@
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["jwt", "highEntropy"]
+            "enum": [
+              "jwt",
+              "highEntropy"
+            ]
           },
           "default": [],
           "description": "Mask a value by its shape under any key, also when the token is inside a longer value: 'jwt' (JSON Web Tokens) and 'highEntropy' (20+ characters of base64 or hex with a digit and high entropy; a heuristic that can misjudge, for example GUIDs and long paths). Off by default."
