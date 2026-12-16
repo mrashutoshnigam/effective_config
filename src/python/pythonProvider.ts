@@ -1,8 +1,10 @@
 import * as path from 'node:path';
+import type { ConfigTemplate } from '../engine/gaps';
 import type { Diagnostic, Layer } from '../engine/types';
 import type { ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { DOTENV_WATCH_GLOBS } from '../sources/dotenvEnvironments';
 import { DotenvProviderBase, VarMap, type DotenvProviderOptions, type ProcessEnvironment } from '../sources/dotenvProviderBase';
+import { readEnvExample } from '../sources/envExample';
 import { listPythonEnvironments } from './environments';
 import { parsePythonLaunchConfigs, type PythonLaunchConfig } from './launchJson';
 
@@ -91,6 +93,11 @@ export class PythonProvider extends DotenvProviderBase<PythonProviderOptions> {
       envVarSeparator: nestedDelimiter || '__',
       watchGlobs: [...DOTENV_WATCH_GLOBS],
     };
+  }
+
+  /** @inheritdoc */
+  readTemplate(project: ProjectInfo): Promise<ConfigTemplate | undefined> {
+    return readEnvExample(this.options, project.dir, this.options.nestedDelimiter);
   }
 
   /** Adds the selected launch.json profile to the process environment: its envFile, then its env (later wins). */

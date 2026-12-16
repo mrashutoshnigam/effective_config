@@ -1,3 +1,4 @@
+import type { ConfigTemplate } from './engine/gaps';
 import type { Diagnostic, KeyStyle, Layer } from './engine/types';
 
 /** A discovered project the provider can build configuration for. */
@@ -65,4 +66,11 @@ export interface ConfigProvider {
    * @param selection Profile and environment to simulate.
    */
   buildLayers(project: ProjectInfo, selection: Selection): Promise<LayerBuild>;
+  /**
+   * Reads the keys the project declares for every environment to set. Absent for an ecosystem without
+   * such a convention.
+   * @param project Project to read.
+   * @returns The declared keys, or undefined when the project declares none.
+   */
+  readTemplate?(project: ProjectInfo): Promise<ConfigTemplate | undefined>;
 }

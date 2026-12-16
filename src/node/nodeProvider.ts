@@ -1,7 +1,9 @@
+import type { ConfigTemplate } from '../engine/gaps';
 import type { Diagnostic } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { DOTENV_WATCH_GLOBS, listDotenvEnvironments } from '../sources/dotenvEnvironments';
 import { DotenvProviderBase, type DotenvProviderOptions } from '../sources/dotenvProviderBase';
+import { readEnvExample } from '../sources/envExample';
 import type { FileSystem } from '../sources/fileSystem';
 import { selectNodePreset, type NodeFrameworkSetting, type NodePreset } from './presets';
 import type { OsEnvPolicy } from '../sources/osEnvPolicy';
@@ -91,6 +93,11 @@ export class NodeProvider implements ConfigProvider {
   /** @inheritdoc */
   async describe(project: ProjectInfo): Promise<ProjectDescription> {
     return (await this.presetProvider(project)).provider.describe(project);
+  }
+
+  /** @inheritdoc */
+  readTemplate(project: ProjectInfo): Promise<ConfigTemplate | undefined> {
+    return readEnvExample(this.options, project.dir);
   }
 
   /** @inheritdoc */

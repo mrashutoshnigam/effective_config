@@ -1,8 +1,10 @@
 import * as path from 'node:path';
+import type { ConfigTemplate } from '../engine/gaps';
 import type { Diagnostic } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { DOTENV_WATCH_GLOBS } from '../sources/dotenvEnvironments';
 import { DotenvProviderBase, type DotenvProviderOptions, type ProcessEnvironment } from '../sources/dotenvProviderBase';
+import { readEnvExample } from '../sources/envExample';
 import type { FileSystem } from '../sources/fileSystem';
 import type { OsEnvPolicy } from '../sources/osEnvPolicy';
 import { UNSET_ENVIRONMENT } from './projectDiscovery';
@@ -94,6 +96,11 @@ export class LaravelProvider implements ConfigProvider {
       envVarSeparator: '__',
       watchGlobs: [...DOTENV_WATCH_GLOBS, CONFIG_CACHE.replace(/\\/g, '/')],
     };
+  }
+
+  /** @inheritdoc */
+  readTemplate(project: ProjectInfo): Promise<ConfigTemplate | undefined> {
+    return readEnvExample(this.options, project.dir);
   }
 
   /** @inheritdoc */
