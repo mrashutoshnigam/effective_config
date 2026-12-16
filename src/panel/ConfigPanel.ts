@@ -215,6 +215,10 @@ export class ConfigPanel {
         this.session.compare(message.target);
         await this.render();
         break;
+      case 'gaps':
+        this.session.showGaps(message.open);
+        await this.render();
+        break;
       case 'openSource':
         await this.openSource(message.locationId);
         break;

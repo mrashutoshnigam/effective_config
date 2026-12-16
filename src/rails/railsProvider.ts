@@ -1,7 +1,9 @@
 import * as path from 'node:path';
+import type { ConfigTemplate } from '../engine/gaps';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
 import { DOTENV_WATCH_GLOBS, listDotenvEnvironments } from '../sources/dotenvEnvironments';
 import { DotenvProviderBase } from '../sources/dotenvProviderBase';
+import { readEnvExample } from '../sources/envExample';
 import type { FileSystem } from '../sources/fileSystem';
 import type { OsEnvPolicy } from '../sources/osEnvPolicy';
 
@@ -67,6 +69,11 @@ export class RailsProvider implements ConfigProvider {
       envVarSeparator: '__',
       watchGlobs: [...DOTENV_WATCH_GLOBS, 'Gemfile'],
     };
+  }
+
+  /** @inheritdoc */
+  readTemplate(project: ProjectInfo): Promise<ConfigTemplate | undefined> {
+    return readEnvExample(this.options, project.dir);
   }
 
   /** @inheritdoc */

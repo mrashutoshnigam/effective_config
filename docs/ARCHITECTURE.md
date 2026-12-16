@@ -38,6 +38,8 @@ Layers are ordered lowest priority first, so the last layer defining a key wins.
 
 While comparing, `PanelSession` builds and merges a second selection with the same provider, and `src/engine/diff.ts` lists the keys that differ. Their secret values never reach the webview, revealed or not.
 
+The gap report works the same way: while it is open, `PanelSession` builds every listed environment, and `src/engine/gaps.ts` applies the rules. A provider may implement `readTemplate` to declare the keys every environment should set, such as `.env.example`. Rows carry key names and sources, never values.
+
 The sections below show which files each provider reads and which module processes them. For the full precedence rules, see [How the merge works](../README.md#how-the-merge-works).
 
 ## .NET

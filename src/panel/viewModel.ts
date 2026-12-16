@@ -1,7 +1,8 @@
 import { normalizeKey } from '../engine/keys';
 import type { DiffEntry } from '../engine/diff';
+import type { Gap } from '../engine/gaps';
 import type { ConfigNode, Contribution, MergedEntry, SourceLocation } from '../engine/types';
-import type { DiffRow, DiffSide, ViewNode } from './messages';
+import type { DiffRow, DiffSide, GapRow, ViewNode } from './messages';
 
 /**
  * Converts a configuration tree to the view tree sent to the webview, applying masking.
@@ -94,6 +95,23 @@ export function toDiffRows(entries: DiffEntry[], locations: Map<string, SourceLo
     left: side(e.left, e.sensitive),
     right: side(e.right, e.sensitive),
   }));
+}
+
+/**
+ * Converts gaps to the rows sent to the webview.
+ * @param gaps The gaps.
+ * @param locations Output map; filled with an opaque id for every source location.
+ * @param idPrefix Prefix of the location ids; must differ from the one given to {@link toViewModel}.
+ * @returns One row per gap.
+ */
+export function toGapRows(gaps: Gap[], locations: Map<string, SourceLocation>, idPrefix: string): GapRow[] {
+  return gaps.map(({ kind, key, environment, label, location }, i) => {
+    const locationId = location && `${idPrefix}${i}`;
+    if (location && locationId) {
+      locations.set(locationId, location);
+    }
+    return { kind, path: key, environment, layerLabel: label, locationId };
+  });
 }
 
 /** Remembers which sensitive values the user revealed, and drops a reveal once a different layer wins. */

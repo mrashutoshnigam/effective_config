@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import type { ConfigTemplate } from '../engine/gaps';
 import { delimitedNameToKey } from '../engine/keys';
 import type { Diagnostic, Layer, LayerEntry } from '../engine/types';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
@@ -180,6 +181,11 @@ class CustomLayersProvider implements ConfigProvider {
   /** @inheritdoc */
   describe(project: ProjectInfo): Promise<ProjectDescription> {
     return this.inner.describe(project);
+  }
+
+  /** @inheritdoc */
+  async readTemplate(project: ProjectInfo): Promise<ConfigTemplate | undefined> {
+    return this.inner.readTemplate?.(project);
   }
 
   /** @inheritdoc */

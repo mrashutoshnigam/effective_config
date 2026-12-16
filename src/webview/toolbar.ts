@@ -1,6 +1,7 @@
 import type { ViewState, WebviewMessage } from '../panel/messages';
 import { compareButton } from './compare';
 import { button, el, makeSelect } from './dom';
+import { gapsButton } from './gaps';
 import type { UiState } from './render';
 
 /** Sentinel option value for the "Custom…" environment entry. */
@@ -17,7 +18,7 @@ export interface ToolbarHooks {
 }
 
 /**
- * Builds the toolbar: project, profile, environment, mode toggle, search, compare, refresh and export.
+ * Builds the toolbar: project, profile, environment, mode toggle, search, compare, gaps, refresh and export.
  * @param state View state.
  * @param ui UI state (mode and query are read and written).
  * @param hooks Callbacks.
@@ -91,7 +92,7 @@ export function renderToolbar(state: ViewState, ui: UiState, hooks: ToolbarHooks
     ui.mode = ui.mode === 'tree' ? 'flat' : 'tree';
     hooks.onModeChange();
   }, 'Toggle tree / flat view');
-  mode.disabled = state.comparison !== undefined;
+  mode.disabled = state.comparison !== undefined || state.gaps !== undefined;
   bar.append(mode);
 
   const search = el('input');
@@ -106,7 +107,7 @@ export function renderToolbar(state: ViewState, ui: UiState, hooks: ToolbarHooks
   });
   bar.append(search);
 
-  bar.append(compareButton(state, post));
+  bar.append(compareButton(state, post), gapsButton(state, post));
 
   bar.append(button('Refresh', 'refresh', () => post({ type: 'refresh' }), 'Refresh'));
 

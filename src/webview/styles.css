@@ -75,6 +75,15 @@ button[aria-pressed='true'] {
   opacity: 0.6;
 }
 
+.gaps-checked {
+  color: var(--vscode-descriptionForeground);
+}
+
+.body h2 {
+  font-size: inherit;
+  margin: 12px 0 4px;
+}
+
 .row.diff {
   display: grid;
   grid-template-columns: 70px minmax(120px, 1fr) minmax(120px, 1.5fr) minmax(120px, 1.5fr);

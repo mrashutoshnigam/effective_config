@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import type { ConfigTemplate } from '../engine/gaps';
 import type { Diagnostic, Layer, LayerEntry } from '../engine/types';
 import { normalizeKey, splitKey } from '../engine/keys';
 import type { ConfigProvider, LayerBuild, ProjectDescription, ProjectInfo, Selection } from '../provider';
@@ -71,6 +72,23 @@ export class DotnetProvider implements ConfigProvider {
       defaultSelection: { profile: first.name, environment: first.environmentName ?? 'Development' },
       ...DOTNET_EXTRAS,
     };
+  }
+
+  /**
+   * Reads the keys the base JSON file leaves blank, the usual placeholder for a value set elsewhere. The base
+   * file is the first layer without `{env}`, by default `appsettings.json`. Empty sections are no placeholders.
+   * @param project Project to read.
+   * @returns The blank keys, or undefined when there is no base file.
+   */
+  async readTemplate(project: ProjectInfo): Promise<ConfigTemplate | undefined> {
+    const pattern = this.options.jsonLayers.find((p) => !p.includes('{env}'));
+    if (pattern === undefined) {
+      return undefined;
+    }
+    const { layers: [base] } = await readFileLayers({
+      fs: this.options.fs, dir: project.dir, patterns: [pattern], environment: '', kind: 'json', parse: parseJsonLayer,
+    });
+    return base && { label: base.label, rule: 'blank', entries: base.entries.filter((e) => e.value?.trim() === '') };
   }
 
   /** @inheritdoc */

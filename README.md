@@ -27,6 +27,7 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 - **Secrets stay hidden.** Values from secret layers or matching a mask pattern are masked and never sent to the webview until you reveal them one at a time. Values expanded from a secret stay masked too.
 - **Copy & export.** Copy a value, key path, or env-var name. Export the merged result as nested JSON, flat JSON keyed by full path (`{"Logging:LogLevel:Default": "Warning"}`) or `KEY=value`.
 - **Compare environments.** See what is added, removed or changed between two environments or profiles, with the source of both values. See [Compare two environments](#compare-two-environments).
+- **Find gaps.** List keys an environment probably lacks: declared in `.env.example` but not set, left blank in `appsettings.json`, or set in one environment only. See [Find configuration gaps](#find-configuration-gaps).
 - **Auto-refresh.** The panel updates when any source file changes, keeping your expanded and revealed state.
 
 ## Open the panel
@@ -47,6 +48,16 @@ Pick the project, launch profile and environment at the top of the panel. For a 
 - Click a source to open the line that sets the value. Search matches key paths and visible values.
 - Secrets stay masked on both sides, even when you revealed them in the normal view. A masked row tells you that the secret differs.
 - Copy and export keep working on the shown selection, not on the differences.
+
+## Find configuration gaps
+
+**Gaps** in the toolbar lists keys that the shown environment probably lacks. The list holds key names and sources, never values. Click a source to open the line.
+
+- **Missing** (Python, Node, Laravel, Rails): declared in `.env.example` but not set in the shown environment. A variable set in the OS counts as set, and so does an empty value.
+- **Still blank** (.NET): blank in `appsettings.json`, such as `"ApiKey": ""`, and not filled by any other source.
+- **Only in one environment** (every ecosystem): set in exactly one of the listed environments, with the shown launch profile.
+
+While the list is open, every refresh reads all listed environments. An environment that cannot be read is reported and left out.
 
 ## How the merge works
 
