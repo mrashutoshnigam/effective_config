@@ -35,6 +35,16 @@ describe('readEnvExample', () => {
     expect(keys(await readEnvExample({ fs, osEnv: { api_token: 'x' } }, DIR))).toEqual(['DB_HOST']);
   });
 
+  /** Validates that a line that cannot be read is reported with its position, while the other keys still count. */
+  it('reports a malformed line', async () => {
+    const fs = memoryFs({ '/p/.env.example': 'A=\n=oops\nB=\n' });
+    const template = await readEnvExample({ fs, osEnv: {} }, DIR);
+    expect(keys(template)).toEqual(['A', 'B']);
+    expect(template?.diagnostics).toEqual([
+      expect.objectContaining({ severity: 'warning', location: expect.objectContaining({ filePath: path.join(DIR, '.env.example'), line: 1 }) }),
+    ]);
+  });
+
   /** Validates that a project without the file has no template. */
   it('gives nothing without the file', async () => {
     expect(await readEnvExample({ fs: memoryFs({ '/p/.env': 'A=1' }), osEnv: {} }, DIR)).toBeUndefined();

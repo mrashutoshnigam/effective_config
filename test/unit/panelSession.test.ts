@@ -569,6 +569,14 @@ describe('PanelSession gaps', () => {
     expect((await s.render()).state.diagnostics.map((d) => d.message)).toEqual(['shared', 'Development, Staging: bad line', 'Staging: only here']);
   });
 
+  /** Validates that a problem in the declaring file reaches the panel with its position, so an unchecked key is not silent. */
+  it('adds the diagnostics of the template', async () => {
+    const diagnostic = { severity: 'warning' as const, message: 'bad line', location: { filePath: '/example', line: 3, column: 0 } };
+    const s = session({ ...make(), readTemplate: async () => ({ label: '.env.example', rule: 'missing', entries: [], diagnostics: [diagnostic] }) });
+    s.showGaps(true);
+    expect((await s.render()).state.diagnostics).toEqual([diagnostic]);
+  });
+
   /** Validates that a provider without a template, or one that cannot be read, still gets the environment check. */
   it('works without a template and reports one that cannot be read', async () => {
     const plain: ConfigProvider = { ...make(), readTemplate: undefined };

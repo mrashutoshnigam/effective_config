@@ -1,6 +1,6 @@
 import { normalizeKey } from './keys';
 import { compareFullKeys } from './merge';
-import type { LayerEntry, MergedEntry, SourceLocation } from './types';
+import type { Diagnostic, LayerEntry, MergedEntry, SourceLocation } from './types';
 
 /**
  * Why a key is a gap: `missing` from the result although a template declares it, still `blank` as the
@@ -16,6 +16,8 @@ export interface ConfigTemplate {
   rule: 'missing' | 'blank';
   /** The declared keys with their positions; values are ignored. */
   entries: LayerEntry[];
+  /** Problems met while reading the file; absent when building the layers reports them already. */
+  diagnostics?: Diagnostic[];
 }
 
 /** A key that some environment probably lacks. Holds no value, so it is safe to show for secrets. */

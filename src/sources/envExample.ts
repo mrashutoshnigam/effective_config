@@ -27,8 +27,9 @@ export async function readEnvExample(
     return undefined;
   }
   const set = new Set(Object.keys(access.osEnv).map((name) => name.toLowerCase()));
-  const entries = parseDotenv(text, filePath, { bareKeys: true })
-    .entries.filter((e) => !set.has(e.name.toLowerCase()))
+  const parsed = parseDotenv(text, filePath, { bareKeys: true });
+  const entries = parsed.entries
+    .filter((e) => !set.has(e.name.toLowerCase()))
     .map((e) => ({ key: delimitedNameToKey(e.name, delimiter), value: null, location: e.location }));
-  return { label: ENV_EXAMPLE, rule: 'missing', entries };
+  return { label: ENV_EXAMPLE, rule: 'missing', entries, diagnostics: parsed.diagnostics };
 }

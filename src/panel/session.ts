@@ -284,6 +284,7 @@ export class PanelSession {
       diagnostics.push({ severity: 'error', message: `Failed to read the declared keys: ${errorText(err)}` });
       return undefined;
     });
+    diagnostics.push(...(template?.diagnostics ?? []));
     const gaps = [...(template ? templateGaps(template, entries) : []), ...singleEnvironmentGaps(read)];
     return {
       state: { gaps: { template: template?.label, environments: read.map((r) => r.environment), rows: toGapRows(gaps, locations, idPrefix) } },
