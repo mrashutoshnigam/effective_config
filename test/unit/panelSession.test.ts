@@ -548,6 +548,27 @@ describe('PanelSession gaps', () => {
     expect(find(state.root, 'Shared')).toBeDefined();
   });
 
+  /**
+   * Validates that a partly read environment is not silent: its diagnostics name it. Expected: one the shown
+   * environment also has is not repeated, and one that several other environments share is listed once.
+   */
+  it('adds the diagnostics of the other environments once, naming them', async () => {
+    const inner = make(['Development', 'Staging', 'Production']);
+    const s = session({
+      ...inner,
+      buildLayers: async (project, selection) => ({
+        ...(await inner.buildLayers(project, selection)),
+        diagnostics: [
+          { severity: 'info', message: 'shared' },
+          ...(selection.environment === 'Production' ? [] : [{ severity: 'warning' as const, message: 'bad line' }]),
+          ...(selection.environment === 'Staging' ? [{ severity: 'warning' as const, message: 'only here' }] : []),
+        ],
+      }),
+    });
+    s.showGaps(true);
+    expect((await s.render()).state.diagnostics.map((d) => d.message)).toEqual(['shared', 'Development, Staging: bad line', 'Staging: only here']);
+  });
+
   /** Validates that a provider without a template, or one that cannot be read, still gets the environment check. */
   it('works without a template and reports one that cannot be read', async () => {
     const plain: ConfigProvider = { ...make(), readTemplate: undefined };

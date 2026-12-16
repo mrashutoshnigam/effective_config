@@ -1,5 +1,5 @@
 import { diffEntries } from '../engine/diff';
-import { singleEnvironmentGaps, templateGaps, type EnvironmentResult } from '../engine/gaps';
+import { singleEnvironmentGaps, templateGaps } from '../engine/gaps';
 import { normalizeKey } from '../engine/keys';
 import type { ExportFormat } from '../engine/export';
 import type { MaskOptions } from '../engine/mask';
@@ -146,7 +146,7 @@ export class PanelSession {
       if (target) {
         extra = await this.compareWith(target, provider, project, entries, build, locations, `r${token}d`);
       } else if (gapsOpen) {
-        extra = await this.reportGaps(provider, project, description.environments, entries, locations, `r${token}g`);
+        extra = await this.reportGaps(provider, project, description.environments, entries, build, locations, `r${token}g`);
       }
       if (extra) {
         watchPaths = [...new Set([...watchPaths, ...extra.watchPaths])];
@@ -239,6 +239,7 @@ export class PanelSession {
    * @param project The shown project.
    * @param environments The environments to compare, each with the shown profile.
    * @param entries Merged entries of the shown selection.
+   * @param shown Layers of the shown selection; its diagnostics are not repeated.
    * @param locations Output map for the source locations of the rows.
    * @param idPrefix Prefix of the location ids.
    */
@@ -247,23 +248,38 @@ export class PanelSession {
     project: ProjectInfo,
     environments: string[],
     entries: MergedEntry[],
+    shown: LayerBuild,
     locations: Map<string, SourceLocation>,
     idPrefix: string,
   ): Promise<ExtraView> {
     const diagnostics: Diagnostic[] = [];
     const watchPaths: string[] = [];
     const { profile } = this.selection;
-    const results = await Promise.all(environments.map(async (environment): Promise<EnvironmentResult | undefined> => {
+    const results = await Promise.all(environments.map(async (environment) => {
       try {
         const build = await provider.buildLayers(project, { profile, environment });
         watchPaths.push(...build.watchPaths);
-        return { environment, entries: this.merge(build, project) };
+        return { environment, entries: this.merge(build, project), diagnostics: build.diagnostics };
       } catch (err) {
         diagnostics.push({ severity: 'error', message: `${environment}: Failed to read configuration: ${errorText(err)}` });
         return undefined;
       }
     }));
-    const read = results.filter((r): r is EnvironmentResult => r !== undefined);
+    const read = results.filter((r) => r !== undefined);
+    // A file read by several environments repeats its diagnostics, so each is listed once with all their names.
+    const known = new Set(shown.diagnostics.map((d) => JSON.stringify(d)));
+    const named = new Map<string, { diagnostic: Diagnostic; names: string[] }>();
+    for (const { environment, diagnostics: found } of read) {
+      for (const diagnostic of found) {
+        const id = JSON.stringify(diagnostic);
+        const entry = named.get(id) ?? { diagnostic, names: [] };
+        if (!known.has(id) && !entry.names.includes(environment)) {
+          entry.names.push(environment);
+          named.set(id, entry);
+        }
+      }
+    }
+    diagnostics.push(...[...named.values()].map(({ diagnostic, names }) => ({ ...diagnostic, message: `${names.join(', ')}: ${diagnostic.message}` })));
     const template = await provider.readTemplate?.(project).catch((err: unknown) => {
       diagnostics.push({ severity: 'error', message: `Failed to read the declared keys: ${errorText(err)}` });
       return undefined;
