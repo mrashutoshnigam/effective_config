@@ -24,7 +24,7 @@ Nothing is built or run. The merge is reproduced in the extension, so you see th
 - **.NET, Python, Node, Docker Compose, Spring Boot, Helm and Kubernetes, side by side.** .NET projects (`.csproj` + `appsettings.json`), Python projects (`.env` + a project marker), Node projects (`package.json` + `.env`), Compose projects (`compose.yaml` or `docker-compose.yml`), Spring projects (`pom.xml` or `build.gradle` + `application.*`), Helm charts (`Chart.yaml`) and folders of static Kubernetes manifests share one switcher, tagged `[.NET]` / `[Python]` / `[Node]` / `[Compose]` / `[Spring]` / `[Helm]` / `[K8s]`.
 - **Faithful merge order.** .NET: the default `WebApplication.CreateBuilder` order (JSON layers → user secrets → env vars → command-line args). Python: python-dotenv order, OS-wins by default, flip with one setting. Node: the order of the framework found in `package.json` (Vite, Next.js, Create React App, dotenv-flow). Compose: `env_file` → `environment`, base file → override file, with Compose interpolation. Spring Boot: the 2.4+ config data order, then OS environment and the launch configuration. Helm: `values.yaml` → `-f` files → `--set`, with Helm's list-replace rule. Kubernetes: `envFrom` → `env`, as the kubelet builds a container's environment.
 - **Launch profiles.** Reads `launchSettings.json` (.NET) and `.vscode/launch.json` (Python and Java); the profile preselects the environment.
-- **Secrets stay hidden.** Values from secret layers or matching a mask pattern are masked and never sent to the webview until you reveal them one at a time. Values expanded from a secret stay masked too.
+- **Secrets stay hidden.** Values from secret layers, from files whose path inside the project contains `secret` (`.env.secret`, `secrets/app.env`), or matching a mask pattern are masked and never sent to the webview until you reveal them one at a time. Values expanded from a secret stay masked too.
 - **Copy & export.** Copy a value, key path, or env-var name. Export the merged result as nested JSON or flat `KEY=value`.
 - **Auto-refresh.** The panel updates when any source file changes, keeping your expanded and revealed state.
 
@@ -133,12 +133,12 @@ The panel shows the environment the kubelet gives one container of a static work
 | Setting | Default | Description |
 | --- | --- | --- |
 | `effectiveConfig.compose.files` | `[]` | Compose files to load, lowest first, like `docker compose -f`, relative to the project folder. A listed file that does not exist is an error. Empty uses `COMPOSE_FILE` or the default compose file and its override. Can be set per folder. |
-| `effectiveConfig.dotnet.jsonLayers` | `["appsettings.json", "appsettings.{env}.json", "appsettings.secrets.json"]` | JSON layers, lowest first. `{env}` = selected environment. A pattern containing `secret` is treated as sensitive. |
+| `effectiveConfig.dotnet.jsonLayers` | `["appsettings.json", "appsettings.{env}.json", "appsettings.secrets.json"]` | JSON layers, lowest first. `{env}` = selected environment. A file whose path contains `secret` is masked as a whole. |
 | `effectiveConfig.helm.set` | `[]` | Helm `--set` values applied last, in order, e.g. `image.tag=v2,replicaCount=3`. Can be set per folder. |
 | `effectiveConfig.helm.valueFiles` | `[]` | Helm values files applied after the dropdown's file, lowest first, like `helm install -f`, relative to the chart folder. Can be set per folder. |
 | `effectiveConfig.maskPatterns` | `["*Password*", "*Secret*", "*Key*", "*TOKEN*", "ConnectionStrings:*"]` | Case-insensitive globs of keys whose values are masked by default. |
 | `effectiveConfig.node.framework` | `"auto"` | Node framework whose `.env` order is simulated: `auto` (detect from `package.json`), `vite`, `next`, `cra`, `dotenv-flow` or `generic`. |
-| `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A pattern containing `secret` is treated as sensitive. |
+| `effectiveConfig.python.envFiles` | `[".env", ".env.{env}", ".env.local", ".env.{env}.local"]` | Python env files, lowest first. A file whose path contains `secret` is masked as a whole. |
 | `effectiveConfig.python.fileOverridesOs` | `false` | When true, env files override OS variables. |
 | `effectiveConfig.python.envPrefixes` | `[]` | OS variables with these prefixes are shown even when no file defines them. |
 | `effectiveConfig.python.nestedDelimiter` | `"__"` | Splits keys into the tree; empty string for flat keys. |
