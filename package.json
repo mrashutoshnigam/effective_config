@@ -188,6 +188,34 @@
           "scope": "resource",
           "description": "Helm values files applied after the file picked in the environment dropdown, lowest priority first, like `helm install -f`; relative to the chart folder."
         },
+        "effectiveConfig.export.defaultFormat": {
+          "type": "string",
+          "enum": ["json", "flat", "env"],
+          "enumDescriptions": [
+            "Nested JSON.",
+            "One flat JSON object keyed by full key path.",
+            "KEY=value lines, as in a .env file."
+          ],
+          "default": "json",
+          "description": "Format offered first when exporting, so Enter picks it. Secrets stay masked unless a 'reveal all' entry is chosen."
+        },
+        "effectiveConfig.refresh.debounceMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "default": 200,
+          "description": "Milliseconds to wait after the last change of a watched file before the panel refreshes. Raise it when builds or syncs rewrite many files."
+        },
+        "effectiveConfig.watch.extraGlobs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Extra files whose changes refresh the panel, as globs relative to the project folder with `/` separators, e.g. `config/**/*.ini`. They are watched, not read. Keep them narrow: `**/*` refreshes on every build output."
+        },
         "effectiveConfig.rust.configFiles": {
           "type": "array",
           "items": {

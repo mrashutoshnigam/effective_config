@@ -1,4 +1,6 @@
 import { DEFAULT_JSON_LAYERS } from './dotnet/environments';
+import { EXPORT_FORMATS, type ExportFormat } from './engine/export';
+import type { Diagnostic } from './engine/types';
 import { MASK_SHAPES, type MaskShape } from './engine/valueShape';
 import { DEFAULT_ENV_FILES, DEFAULT_ENV_NAME_VARIABLES } from './python/environments';
 import { PYTHON_MARKERS } from './python/projectDiscovery';
@@ -55,7 +57,27 @@ export interface Settings {
     /** Names of the variables that select the environment, in priority order. */
     environmentVariables: string[];
   };
+  /** Export options. */
+  export: {
+    /** Format the Export quick pick offers first. */
+    defaultFormat: ExportFormat;
+  };
+  /** Refresh options. */
+  refresh: {
+    /** Milliseconds without a file change before the panel re-renders. */
+    debounceMs: number;
+  };
+  /** File watching options. */
+  watch: {
+    /** Globs, relative to the project folder, of extra files whose changes refresh the panel. */
+    extraGlobs: string[];
+  };
+  /** One warning per invalid `export`, `refresh` or `watch` value; other settings fall back silently. */
+  diagnostics: Diagnostic[];
 }
+
+/** Largest accepted `effectiveConfig.refresh.debounceMs`. Mirrored in `package.json`. */
+export const MAX_DEBOUNCE_MS = 10000;
 
 /** Default mask patterns (glob, case-insensitive). */
 export const DEFAULT_MASK_PATTERNS: readonly string[] = ['*Password*', '*Secret*', '*Key*', '*TOKEN*', 'ConnectionStrings:*'];
@@ -78,6 +100,10 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
     nestedDelimiter: '__',
     environmentVariables: [...DEFAULT_ENV_NAME_VARIABLES],
   },
+  export: { defaultFormat: 'json' },
+  refresh: { debounceMs: 200 },
+  watch: { extraGlobs: [] },
+  diagnostics: [],
 };
 
 /** Reads a list of strings, falling back to a copy of the default when the value is not one. */
@@ -132,6 +158,60 @@ function shapeList(source: SettingsSource, key: string): MaskShape[] {
   return Array.isArray(value) ? value.filter((v): v is MaskShape => MASK_SHAPES.includes(v as MaskShape)) : [];
 }
 
+/** Records a warning about an invalid setting; the configured value is never quoted. */
+function warn(diagnostics: Diagnostic[], key: string, problem: string): void {
+  diagnostics.push({ severity: 'warning', message: `Setting effectiveConfig.${key} ${problem}` });
+}
+
+/** Reads the default export format, warning and falling back to the default when it is not a known format. */
+function exportFormat(source: SettingsSource, fallback: ExportFormat, diagnostics: Diagnostic[]): ExportFormat {
+  const value = source.get<unknown>('export.defaultFormat');
+  if (value === undefined) {
+    return fallback;
+  }
+  if (EXPORT_FORMATS.includes(value as ExportFormat)) {
+    return value as ExportFormat;
+  }
+  warn(diagnostics, 'export.defaultFormat', `must be one of ${EXPORT_FORMATS.join(', ')}; using ${fallback}.`);
+  return fallback;
+}
+
+/** Reads the refresh delay, warning and falling back to the default when it is not an integer in range. */
+function debounceMs(source: SettingsSource, fallback: number, diagnostics: Diagnostic[]): number {
+  const value = source.get<unknown>('refresh.debounceMs');
+  if (value === undefined) {
+    return fallback;
+  }
+  if (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_DEBOUNCE_MS) {
+    return value as number;
+  }
+  warn(diagnostics, 'refresh.debounceMs', `must be an integer from 0 to ${MAX_DEBOUNCE_MS}; using ${fallback}.`);
+  return fallback;
+}
+
+/** Globs VS Code never matches below a folder: absolute ones, and those with a backslash or a `.` or `..` segment. */
+const UNMATCHABLE_GLOB = /^\/|^[a-z]:|\\|(?:^|[/{,])\.{1,2}(?:[/},]|$)/i;
+
+/** Reads the extra watch globs, dropping each invalid one with a warning. */
+function extraGlobs(source: SettingsSource, fallback: readonly string[], diagnostics: Diagnostic[]): string[] {
+  const key = 'watch.extraGlobs';
+  const value = source.get<unknown>(key);
+  if (value === undefined) {
+    return [...fallback];
+  }
+  if (!Array.isArray(value)) {
+    warn(diagnostics, key, 'must be a list of globs; it is ignored.');
+    return [...fallback];
+  }
+  return value.filter((glob: unknown, i): glob is string => {
+    const valid = typeof glob === 'string' && glob.trim() !== '' && !UNMATCHABLE_GLOB.test(glob);
+    if (!valid) {
+      warn(diagnostics, `${key}[${i}]`, "must be a glob relative to the project folder, with '/' separators and no '.' or '..' segment; it is ignored.");
+    }
+    return valid;
+  });
+}
+
 /**
  * Lists the mask patterns of one ecosystem: the global ones plus those configured for its kind.
  * @param settings The settings.
@@ -143,12 +223,13 @@ export function maskPatternsFor(settings: Settings, kind: string): string[] {
 }
 
 /**
- * Reads all settings, applying defaults for missing or wrongly typed values.
+ * Reads all settings, applying defaults for missing or invalid values.
  * @param source Where the raw values come from.
  * @returns A complete, typed settings object; arrays are copies the caller may mutate.
  */
 export function readSettings(source: SettingsSource): Settings {
   const d = DEFAULT_SETTINGS;
+  const diagnostics: Diagnostic[] = [];
   return {
     maskPatterns: stringList(source, 'maskPatterns', d.maskPatterns),
     osEnv: {
@@ -173,6 +254,10 @@ export function readSettings(source: SettingsSource): Settings {
       nestedDelimiter: primitive(source, 'python.nestedDelimiter', d.python.nestedDelimiter),
       environmentVariables: stringList(source, 'python.environmentVariables', d.python.environmentVariables),
     },
+    export: { defaultFormat: exportFormat(source, d.export.defaultFormat, diagnostics) },
+    refresh: { debounceMs: debounceMs(source, d.refresh.debounceMs, diagnostics) },
+    watch: { extraGlobs: extraGlobs(source, d.watch.extraGlobs, diagnostics) },
+    diagnostics,
   };
 }
 
