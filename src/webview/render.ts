@@ -1,4 +1,6 @@
+import type { DiffStatus } from '../engine/diff';
 import type { ViewNode, ViewState, WebviewMessage } from '../panel/messages';
+import { renderCompareBar, renderDiff } from './compare';
 import { el } from './dom';
 import { captureFocus } from './focus';
 import { renderToolbar } from './toolbar';
@@ -14,6 +16,8 @@ export interface UiState {
   expanded: Set<string>;
   /** Paths whose override chain `<details>` is open; persisted. */
   openChains?: Set<string>;
+  /** Kinds of difference the comparison hides; persisted. */
+  hiddenDiff?: Set<DiffStatus>;
   /** True while the custom environment input is open; transient. */
   customEnvOpen?: boolean;
   /** Text typed in the custom environment input; transient. */
@@ -98,7 +102,11 @@ export function render(
   const body = el('div', 'body');
   const rerenderBody = (): void => {
     const restore = captureFocus(body);
-    renderBody(body, filterViewTree(state.root, ui.query), { ui, post, rerender: rerenderBody, changed });
+    if (state.comparison) {
+      renderDiff(body, state.comparison, ui, post);
+    } else {
+      renderBody(body, filterViewTree(state.root, ui.query), { ui, post, rerender: rerenderBody, changed });
+    }
     restore();
   };
 
@@ -113,7 +121,14 @@ export function render(
       rerenderBody();
     },
   });
+  const bars = [toolbar];
+  if (state.comparison) {
+    bars.push(renderCompareBar(state, state.comparison, ui, post, () => {
+      changed();
+      rerenderBody();
+    }));
+  }
   rerenderBody();
-  container.replaceChildren(toolbar, el('div', 'label', state.label), renderDiagnostics(state.diagnostics), body);
+  container.replaceChildren(...bars, el('div', 'label', state.label), renderDiagnostics(state.diagnostics), body);
   restoreFocus();
 }

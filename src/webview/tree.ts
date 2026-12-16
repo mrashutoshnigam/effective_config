@@ -3,10 +3,10 @@ import { button, el } from './dom';
 import type { UiState } from './render';
 
 /** Text shown in place of a masked value. */
-const MASK = '••••••';
+export const MASK = '••••••';
 
 /** Callback used to post messages to the host. */
-type Post = (m: WebviewMessage) => void;
+export type Post = (m: WebviewMessage) => void;
 
 /** Context shared while rendering the body. */
 export interface BodyContext {
@@ -63,7 +63,7 @@ function toggle(ui: UiState, path: string, depth: number): void {
  * @param masked Whether the value is masked.
  * @returns Display text.
  */
-function chainText(value: string | null | undefined, masked: boolean): string {
+export function chainText(value: string | null | undefined, masked: boolean): string {
   if (masked) {
     return '(masked)';
   }
@@ -78,7 +78,7 @@ function chainText(value: string | null | undefined, masked: boolean): string {
  * @param className Optional class.
  * @returns The element.
  */
-function sourceLabel(label: string, locationId: string | undefined, post: Post, className?: string): HTMLElement {
+export function sourceLabel(label: string, locationId: string | undefined, post: Post, className?: string): HTMLElement {
   if (!locationId) {
     return el('span', className, label);
   }

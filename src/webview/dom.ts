@@ -40,3 +40,25 @@ export function button(label: string, action: string, onClick: () => void, title
   b.addEventListener('click', onClick);
   return b;
 }
+
+/**
+ * Builds a select element.
+ * @param role Value for `data-role`.
+ * @param label Accessible label.
+ * @param options Option value/text pairs.
+ * @param selected Value to select.
+ * @returns The select.
+ */
+export function makeSelect(role: string, label: string, options: [string, string][], selected: string): HTMLSelectElement {
+  const s = el('select');
+  s.dataset.role = role;
+  s.title = label;
+  s.setAttribute('aria-label', label);
+  for (const [value, text] of options) {
+    const o = el('option', undefined, text);
+    o.value = value;
+    s.append(o);
+  }
+  s.value = selected;
+  return s;
+}

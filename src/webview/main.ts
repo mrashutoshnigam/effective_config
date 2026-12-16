@@ -1,3 +1,4 @@
+import { DIFF_STATUSES } from '../engine/diff';
 import type { HostMessage, ViewState, WebviewMessage } from '../panel/messages';
 import { render, type UiState } from './render';
 
@@ -16,6 +17,7 @@ interface PersistedState {
   query?: string;
   expanded?: string[];
   openChains?: string[];
+  hiddenDiff?: string[];
 }
 
 /**
@@ -30,6 +32,7 @@ export function restore(saved: unknown): UiState {
     query: typeof s.query === 'string' ? s.query : '',
     expanded: new Set(Array.isArray(s.expanded) ? s.expanded.filter((x) => typeof x === 'string') : []),
     openChains: new Set(Array.isArray(s.openChains) ? s.openChains.filter((x) => typeof x === 'string') : []),
+    hiddenDiff: new Set(DIFF_STATUSES.filter((x) => Array.isArray(s.hiddenDiff) && s.hiddenDiff.includes(x))),
   };
 }
 
@@ -44,7 +47,7 @@ export function main(): void {
   }
   const ui = restore(vscode.getState());
   const post = (m: WebviewMessage): void => vscode.postMessage(m);
-  const persist = (): void => vscode.setState({ mode: ui.mode, query: ui.query, expanded: [...ui.expanded], openChains: [...(ui.openChains ?? [])] });
+  const persist = (): void => vscode.setState({ mode: ui.mode, query: ui.query, expanded: [...ui.expanded], openChains: [...(ui.openChains ?? [])], hiddenDiff: [...(ui.hiddenDiff ?? [])] });
   let current: ViewState | undefined;
 
   window.addEventListener('message', (event: MessageEvent<HostMessage>) => {

@@ -22,6 +22,19 @@ body {
   border-bottom: 1px solid var(--vscode-panel-border);
 }
 
+.compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.compare-bar .unchanged {
+  color: var(--vscode-descriptionForeground);
+}
+
 select,
 input[type='text'],
 input[type='search'] {
@@ -33,6 +46,7 @@ input[type='search'] {
 }
 
 .toolbar button,
+.compare-bar button,
 .row button {
   color: var(--vscode-button-secondaryForeground);
   background: var(--vscode-button-secondaryBackground);
@@ -43,8 +57,54 @@ input[type='search'] {
 }
 
 .toolbar button:hover,
+.compare-bar button:hover,
 .row button:hover {
   background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.toolbar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button[aria-pressed='true'] {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+.compare-bar button[aria-pressed='false'] {
+  opacity: 0.6;
+}
+
+.row.diff {
+  display: grid;
+  grid-template-columns: 70px minmax(120px, 1fr) minmax(120px, 1.5fr) minmax(120px, 1.5fr);
+  align-items: start;
+}
+
+.row.diff > * {
+  overflow-wrap: anywhere;
+}
+
+.side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.status {
+  color: var(--vscode-descriptionForeground);
+}
+
+.status.added {
+  color: var(--vscode-gitDecoration-addedResourceForeground);
+}
+
+.status.removed {
+  color: var(--vscode-gitDecoration-deletedResourceForeground);
+}
+
+.status.changed {
+  color: var(--vscode-gitDecoration-modifiedResourceForeground);
 }
 
 .row button.badge {
