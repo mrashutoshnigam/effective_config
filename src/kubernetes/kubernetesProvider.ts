@@ -109,7 +109,7 @@ export class KubernetesProvider implements ConfigProvider {
       diagnostics.push({ severity: 'error', message: `container '${label}' is not in the manifests of this folder` });
       return { layers: [], diagnostics, watchPaths: files };
     }
-    const built = buildContainerLayers(container, manifests.resources);
+    const built = buildContainerLayers(container, manifests.resources, project.dir);
     return { layers: built.layers, diagnostics: [...diagnostics, ...built.diagnostics], watchPaths: files };
   }
 }
