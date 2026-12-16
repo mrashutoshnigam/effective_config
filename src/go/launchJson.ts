@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import { getNodeValue, parseTree, printParseErrorCode, type ParseError } from 'jsonc-parser';
-import type { Diagnostic, SourceLocation } from '../engine/types';
-import { getLineCol, stripBom } from '../sources/jsonLayer';
+import type { Diagnostic } from '../engine/types';
+import { lineLocator, stripBom } from '../sources/jsonLayer';
 
 /** A Go debug configuration from `.vscode/launch.json`, used as a profile. */
 export interface GoLaunchConfig {
@@ -40,8 +40,7 @@ export function parseGoLaunchConfigs(text: string, filePath: string, workspaceRo
    * @returns No configurations and one error.
    */
   const fail = (message: string, offset: number): GoLaunchParseResult => {
-    const location: SourceLocation = { filePath, ...getLineCol(text, offset) };
-    return { configs: [], diagnostics: [{ severity: 'error', message, location }] };
+    return { configs: [], diagnostics: [{ severity: 'error', message, location: lineLocator(text, filePath)(offset) }] };
   };
   if (text.trim() === '') {
     return { configs: [], diagnostics: [] };

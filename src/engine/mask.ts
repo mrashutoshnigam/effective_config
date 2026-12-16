@@ -1,5 +1,8 @@
 import type { MaskShape } from './valueShape';
 
+/** Compiled globs. Masking tests every key against the same few patterns, and all globs come from settings. */
+const compiledGlobs = new Map<string, RegExp>();
+
 /**
  * Converts a glob pattern into an anchored, case-insensitive regular expression.
  * Regex metacharacters are escaped; `*` matches any characters (including `:`).
@@ -7,11 +10,16 @@ import type { MaskShape } from './valueShape';
  * @returns A regular expression matching the whole input.
  */
 export function globToRegExp(glob: string): RegExp {
-  const body = glob
-    .split('*')
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-    .join('.*');
-  return new RegExp(`^${body}$`, 'i');
+  let compiled = compiledGlobs.get(glob);
+  if (!compiled) {
+    const body = glob
+      .split('*')
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.*');
+    compiled = new RegExp(`^${body}$`, 'i');
+    compiledGlobs.set(glob, compiled);
+  }
+  return compiled;
 }
 
 /** Opt-in refinements of masking beyond the key patterns. */

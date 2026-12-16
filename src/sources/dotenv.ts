@@ -1,5 +1,5 @@
 import type { Diagnostic, SourceLocation } from '../engine/types';
-import { stripBom } from './jsonLayer';
+import { lineLocator, stripBom } from './jsonLayer';
 
 /** One `KEY=value` assignment read from a `.env` file. */
 export interface DotenvEntry {
@@ -61,24 +61,7 @@ export function parseDotenv(text: string, filePath: string, options: ParseDotenv
   const src = stripBom(text).replace(/\r\n?/g, '\n');
   const entries: DotenvEntry[] = [];
   const diagnostics: Diagnostic[] = [];
-  const lineStarts: number[] = [0];
-  for (let n = src.indexOf('\n'); n !== -1; n = src.indexOf('\n', n + 1)) {
-    lineStarts.push(n + 1);
-  }
-  const lineOf = (offset: number): number => {
-    let lo = 0;
-    let hi = lineStarts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (lineStarts[mid] <= offset) lo = mid;
-      else hi = mid - 1;
-    }
-    return lo;
-  };
-  const loc = (offset: number): SourceLocation => {
-    const line = lineOf(offset);
-    return { filePath, line, column: offset - lineStarts[line] };
-  };
+  const loc = lineLocator(src, filePath);
   const lineEnd = (from: number): number => {
     const i = src.indexOf('\n', from);
     return i === -1 ? src.length : i;
@@ -95,7 +78,7 @@ export function parseDotenv(text: string, filePath: string, options: ParseDotenv
       continue;
     }
 
-    const lineNo = lineOf(lineStart) + 1;
+    const lineNo = loc(lineStart).line + 1;
     const warn = (message: string, at: number): void => {
       diagnostics.push({ severity: 'warning', message, location: loc(at) });
     };

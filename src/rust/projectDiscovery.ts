@@ -9,9 +9,6 @@ export const RUST_KIND = 'rust';
 /** Folder names under which crates are not projects (compared case-insensitively). */
 export const IGNORED_FOLDERS: readonly string[] = ['target', 'node_modules', '.git'];
 
-/** Workspace glob matching every crate manifest. */
-export const RUST_MARKER_GLOB = '**/Cargo.toml';
-
 /** A `config = ...` dependency line, or a `[dependencies.config]` table, in `Cargo.toml`. */
 const CONFIG_DEPENDENCY = /^\s*(config\s*=|\[(?:[\w-]+\.)?dependencies\.config\])/m;
 

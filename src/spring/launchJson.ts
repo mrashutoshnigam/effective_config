@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import { parseTree, getNodeValue, printParseErrorCode, ParseError } from 'jsonc-parser';
-import type { Diagnostic, SourceLocation } from '../engine/types';
-import { getLineCol, stripBom } from '../sources/jsonLayer';
+import type { Diagnostic } from '../engine/types';
+import { lineLocator, stripBom } from '../sources/jsonLayer';
 
 /** A Java debug configuration from `.vscode/launch.json`, used as a Spring Boot launch profile. */
 export interface JavaLaunchConfig {
@@ -128,7 +128,7 @@ export function parseJavaLaunchConfigs(
    * @param offset 0-based character offset in the text.
    * @returns The location.
    */
-  const loc = (offset: number): SourceLocation => ({ filePath, ...getLineCol(text, offset) });
+  const loc = lineLocator(text, filePath);
   /**
    * Builds the result for an unreadable file: no configurations and one error.
    * @param message Error message.

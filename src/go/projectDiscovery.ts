@@ -12,9 +12,6 @@ export const NO_OVERLAY = '(none)';
 /** Folder names under which modules are not projects (compared case-insensitively). */
 export const IGNORED_FOLDERS: readonly string[] = ['vendor', 'node_modules', '.git'];
 
-/** Workspace glob matching every Go module file. */
-export const GO_MARKER_GLOB = '**/go.mod';
-
 /** A requirement of Viper in `go.mod`. */
 const VIPER_MODULE = /\bgithub\.com\/spf13\/viper\b/;
 

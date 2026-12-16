@@ -11,9 +11,6 @@ export const APPLICATION_FILE = path.join('config', 'application.rb');
 /** Folder names under which applications are not projects (compared case-insensitively). */
 export const IGNORED_FOLDERS: readonly string[] = ['vendor', 'node_modules', '.git'];
 
-/** Workspace glob matching every Rails application file. */
-export const RAILS_MARKER_GLOB = '**/config/application.rb';
-
 /**
  * Tells whether a path lies inside an ignored folder.
  * @param dir Directory to check.

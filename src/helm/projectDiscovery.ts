@@ -14,9 +14,6 @@ export const DEFAULT_VALUES_FILE = 'values.yaml';
 /** Folder names under which charts are not projects (compared case-insensitively). */
 export const IGNORED_FOLDERS: readonly string[] = ['node_modules', '.git'];
 
-/** Workspace glob matching every chart file. */
-export const HELM_MARKER_GLOB = `**/${CHART_FILE}`;
-
 /** Name of a values overlay offered in the dropdown: `values-<name>.yaml` or `values.<name>.yml`. */
 const OVERLAY_NAME = /^values[-.].+\.ya?ml$/i;
 

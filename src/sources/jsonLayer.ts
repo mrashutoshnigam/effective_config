@@ -19,21 +19,29 @@ export function stripBom(text: string): string {
 }
 
 /**
- * Converts an offset into a 0-based line/column pair.
- * @param text Text the offset refers to.
- * @param offset 0-based character offset.
- * @returns 0-based `line` and `column`.
+ * Indexes the lines of a file once, so locating every entry of a large file stays fast.
+ * @param text Text the offsets refer to.
+ * @param filePath Path recorded in the locations.
+ * @returns Converts a 0-based character offset into its location.
  */
-export function getLineCol(text: string, offset: number): { line: number; column: number } {
-  let line = 0;
-  let lineStart = 0;
-  for (let i = 0; i < offset; i++) {
-    if (text.charCodeAt(i) === 10) {
-      line++;
-      lineStart = i + 1;
-    }
+export function lineLocator(text: string, filePath: string): (offset: number) => SourceLocation {
+  const lineStarts = [0];
+  for (let n = text.indexOf('\n'); n !== -1; n = text.indexOf('\n', n + 1)) {
+    lineStarts.push(n + 1);
   }
-  return { line, column: offset - lineStart };
+  return (offset) => {
+    let line = 0;
+    let last = lineStarts.length - 1;
+    while (line < last) {
+      const mid = (line + last + 1) >> 1;
+      if (lineStarts[mid] <= offset) {
+        line = mid;
+      } else {
+        last = mid - 1;
+      }
+    }
+    return { filePath, line, column: offset - lineStarts[line] };
+  };
 }
 
 /**
@@ -49,7 +57,7 @@ export function getLineCol(text: string, offset: number): { line: number; column
  */
 export function parseJsonLayer(text: string, filePath: string): JsonLayerParseResult {
   text = stripBom(text);
-  const loc = (offset: number): SourceLocation => ({ filePath, ...getLineCol(text, offset) });
+  const loc = lineLocator(text, filePath);
 
   if (text.trim() === '') {
     return { entries: [], diagnostics: [{ severity: 'info', message: 'empty file', location: loc(0) }] };

@@ -59,6 +59,33 @@ describe('discoverProjects', () => {
     expect(failures).toEqual(['bad']);
   });
 
+  /**
+   * Validates the shared marker search. Expected: it runs once, for the markers of every ecosystem, and each
+   * ecosystem is handed all files it found.
+   */
+  it('searches once for the markers of every ecosystem', async () => {
+    const searches: string[][] = [];
+    const seen: string[][] = [];
+    const reader = (kind: string, markers: string[]): Ecosystem => eco(kind, [], { markers, discover: async (_found, files) => (seen.push(files), []) });
+    await discoverProjects([reader('a', ['a.x']), eco('none', []), reader('b', ['b.x', 'b.y'])], undefined, undefined, async (patterns) => {
+      searches.push(patterns);
+      return ['/ws/a.x'];
+    });
+    expect(searches).toEqual([['a.x', 'b.x', 'b.y']]);
+    expect(seen).toEqual([['/ws/a.x'], ['/ws/a.x']]);
+  });
+
+  /** Validates a failing search. Expected: every ecosystem with markers reports it, one without markers still works. */
+  it('reports a failed marker search and keeps ecosystems without markers', async () => {
+    const failures: string[] = [];
+    const registry = [eco('a', [], { markers: ['a.x'] }), eco('b', [], { markers: ['b.x'] }), eco('ok', [project('ok', 'x')])];
+    const all = await discoverProjects(registry, (e) => failures.push(e.kind), undefined, async () => {
+      throw new Error('nope');
+    });
+    expect(all.map((p) => p.name)).toEqual(['x']);
+    expect(failures).toEqual(['a', 'b']);
+  });
+
   it('returns nothing for an empty registry', async () => {
     expect(await discoverProjects([])).toEqual([]);
   });

@@ -6,14 +6,11 @@ import { hasIgnoredSegment } from '../discovery';
 /** Kind of a Spring Boot project. */
 export const SPRING_KIND = 'spring';
 
-/** Workspace glob matching every Maven/Gradle build file. */
-export const SPRING_MARKER_GLOB = '**/{pom.xml,build.gradle,build.gradle.kts}';
-
 /** Folder names under which build files are not projects (compared case-insensitively). */
 export const IGNORED_FOLDERS: readonly string[] = ['node_modules', 'target', 'build', '.gradle', 'bin', 'out'];
 
 /** Build file names in preference order when several share a directory. */
-const BUILD_FILES: string[] = ['pom.xml', 'build.gradle.kts', 'build.gradle'];
+export const BUILD_FILES: readonly string[] = ['pom.xml', 'build.gradle.kts', 'build.gradle'];
 
 /**
  * Splits a path at its last separator (either kind).

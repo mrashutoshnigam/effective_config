@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import { parseTree, getNodeValue, printParseErrorCode, ParseError } from 'jsonc-parser';
-import type { Diagnostic, SourceLocation } from '../engine/types';
-import { getLineCol, stripBom } from '../sources/jsonLayer';
+import type { Diagnostic } from '../engine/types';
+import { lineLocator, stripBom } from '../sources/jsonLayer';
 
 /** A Python debug configuration from `.vscode/launch.json`, used as a profile. */
 export interface PythonLaunchConfig {
@@ -28,7 +28,7 @@ export function parsePythonLaunchConfigs(
   workspaceRoot: string,
 ): { configs: PythonLaunchConfig[]; diagnostics: Diagnostic[] } {
   text = stripBom(text);
-  const loc = (offset: number): SourceLocation => ({ filePath, ...getLineCol(text, offset) });
+  const loc = lineLocator(text, filePath);
   const fail = (message: string, offset: number): { configs: PythonLaunchConfig[]; diagnostics: Diagnostic[] } =>
     ({ configs: [], diagnostics: [{ severity: 'error', message, location: loc(offset) }] });
 

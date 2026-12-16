@@ -4,7 +4,7 @@ import { findOwningProject } from './dotnet/projectDiscovery';
 import { isIncluded } from './discovery';
 import { discoverProjects, preferredKindForFile, projectTag, type Ecosystem } from './ecosystem';
 import { ECOSYSTEMS, registerEcosystem } from './hostEcosystems';
-import { currentSettings } from './hostServices';
+import { currentSettings, findMarkerFiles } from './hostServices';
 import type { ProjectInfo } from './provider';
 import { ConfigPanel } from './panel/ConfigPanel';
 import type { ViewState, WebviewMessage } from './panel/messages';
@@ -36,6 +36,7 @@ function discoverAll(): Promise<ProjectInfo[]> {
     ECOSYSTEMS,
     (ecosystem, err) => console.error(`Effective Config: ${ecosystem.tag} project discovery failed`, err),
     (project) => isIncluded(project.dir, roots, include),
+    findMarkerFiles,
   );
 }
 

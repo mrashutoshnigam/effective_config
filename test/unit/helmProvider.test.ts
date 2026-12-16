@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { mergeLayers } from '../../src/engine/merge';
 import { HelmProvider, type HelmProviderOptions } from '../../src/helm/helmProvider';
-import { findHelmProjects, HELM_KIND, HELM_MARKER_GLOB, listValuesFiles, ownsHelmFileName } from '../../src/helm/projectDiscovery';
+import { findHelmProjects, HELM_KIND, listValuesFiles, ownsHelmFileName } from '../../src/helm/projectDiscovery';
 import { readHelmSettings } from '../../src/helm/settings';
 import type { ProjectInfo, Selection } from '../../src/provider';
 import type { SettingsSource } from '../../src/settings';
@@ -71,7 +71,6 @@ describe('Helm project discovery', () => {
       ['api', HELM_KIND, path.join('/ws', 'api', 'Chart.yaml')],
       ['web', HELM_KIND, path.join('/ws', 'web', 'Chart.yaml')],
     ]);
-    expect(HELM_MARKER_GLOB).toBe('**/Chart.yaml');
   });
 
   /**

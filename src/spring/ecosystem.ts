@@ -1,9 +1,8 @@
 import * as vscode from 'vscode';
-import { excludeGlob } from '../discovery';
 import type { Ecosystem } from '../ecosystem';
 import { currentSettings, ignoredFolders, osEnvironment } from '../hostServices';
 import { nodeFileSystem } from '../sources/fileSystem';
-import { findSpringProjects, ownsSpringFileName, SPRING_KIND, SPRING_MARKER_GLOB, IGNORED_FOLDERS } from './projectDiscovery';
+import { BUILD_FILES, findSpringProjects, ownsSpringFileName, SPRING_KIND, IGNORED_FOLDERS } from './projectDiscovery';
 import { SpringProvider } from './springProvider';
 
 /**
@@ -13,12 +12,12 @@ import { SpringProvider } from './springProvider';
 export const SPRING_ECOSYSTEM: Ecosystem = {
   kind: SPRING_KIND,
   tag: '[Spring]',
+  markers: BUILD_FILES,
   /** @inheritdoc */
-  async discover() {
+  async discover(_found, markers) {
     const ignored = ignoredFolders(IGNORED_FOLDERS);
-    const markers = await vscode.workspace.findFiles(SPRING_MARKER_GLOB, excludeGlob(ignored));
     const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-    return findSpringProjects(markers.map((u) => u.fsPath), roots, nodeFileSystem, ignored);
+    return findSpringProjects(markers, roots, nodeFileSystem, ignored);
   },
   /** @inheritdoc */
   createProvider(project) {

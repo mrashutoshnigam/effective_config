@@ -49,6 +49,10 @@
 - "No project" messages no longer name specific languages.
 - Internal: `parseYamlLayer` reads YAML layers with line and column provenance (multiple documents, anchors, merge keys). No language uses it yet.
 
+### Changed
+
+- Faster panels: opening a panel in a large workspace searches once for the project files of all languages (Kubernetes keeps its own search), and large JSON files and merges are read and masked faster.
+
 ### Fixed
 
 - Secret-named files are masked in every ecosystem. Values from Compose `env_file` and compose files, Spring `application-*` and launch `envFile` files, Kubernetes ConfigMap manifests, and files matched through `{env}` (`.env.secret`, `appsettings.secret.json`) were shown although the README promised that a file named `*secret*` is masked. Folder names inside the project now count everywhere.

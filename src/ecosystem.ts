@@ -10,12 +10,16 @@ export interface Ecosystem {
   kind: string;
   /** Short tag shown before a project name in pickers, e.g. `[.NET]`. */
   tag: string;
+  /** Files marking a project, as glob patterns without braces, e.g. `go.mod`. One search covers every ecosystem's markers. */
+  markers?: readonly string[];
   /**
    * Finds the projects of this ecosystem in the workspace.
    * @param found Projects already found by the ecosystems registered before this one; an ecosystem
    * may use them to drop weaker matches (for example a fallback project inside an existing root).
+   * @param markers Absolute paths of every ecosystem's marker files. They include other ecosystems' files and
+   * files in ignored folders, so each ecosystem picks its own by name and checks its ignored folders.
    */
-  discover(found: ProjectInfo[]): Promise<ProjectInfo[]>;
+  discover(found: ProjectInfo[], markers: string[]): Promise<ProjectInfo[]>;
   /**
    * Builds the provider for a project of this ecosystem from the current settings.
    * @param project The project to read.
@@ -36,17 +40,22 @@ export interface Ecosystem {
  * @param onFailure Called with the ecosystem and the error when its discovery throws.
  * @param include Decides which discovered projects to keep; applied before the next ecosystem runs, so
  * later ecosystems only see kept projects. Keeps every project when omitted.
+ * @param findMarkers Searches the workspace once for the {@link Ecosystem.markers} of every ecosystem. When it
+ * throws, the discovery of each ecosystem with markers fails. Finds nothing when omitted.
  * @returns All projects, sorted by name and then kind.
  */
 export async function discoverProjects(
   ecosystems: readonly Ecosystem[],
   onFailure: (ecosystem: Ecosystem, error: unknown) => void = () => undefined,
   include: (project: ProjectInfo) => boolean = () => true,
+  findMarkers: (patterns: string[]) => Promise<string[]> = async () => [],
 ): Promise<ProjectInfo[]> {
   const projects: ProjectInfo[] = [];
+  let search: Promise<string[]> | undefined;
   for (const ecosystem of ecosystems) {
     try {
-      projects.push(...(await ecosystem.discover([...projects])).filter(include));
+      const markers = ecosystem.markers ? await (search ??= findMarkers(ecosystems.flatMap((e) => e.markers ?? []))) : [];
+      projects.push(...(await ecosystem.discover([...projects], markers)).filter(include));
     } catch (error) {
       onFailure(ecosystem, error);
     }

@@ -1,6 +1,6 @@
 import { parseTree, getNodeValue, printParseErrorCode, ParseError } from 'jsonc-parser';
-import type { Diagnostic, SourceLocation } from '../engine/types';
-import { getLineCol, stripBom } from '../sources/jsonLayer';
+import type { Diagnostic } from '../engine/types';
+import { lineLocator, stripBom } from '../sources/jsonLayer';
 
 /** One profile of `Properties/launchSettings.json`. */
 export interface LaunchProfile {
@@ -44,7 +44,7 @@ function lookup(vars: Record<string, string>, name: string): string | undefined 
  */
 export function parseLaunchSettings(text: string, filePath: string): LaunchSettingsParseResult {
   text = stripBom(text);
-  const loc = (offset: number): SourceLocation => ({ filePath, ...getLineCol(text, offset) });
+  const loc = lineLocator(text, filePath);
   const fail = (message: string, offset: number): LaunchSettingsParseResult =>
     ({ profiles: [], diagnostics: [{ severity: 'error', message, location: loc(offset) }] });
 

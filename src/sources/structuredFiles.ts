@@ -3,7 +3,7 @@ import { parseTree, printParseErrorCode, type Node, type ParseError } from 'json
 import { parse as parseToml, TomlError } from 'smol-toml';
 import { normalizeKey } from '../engine/keys';
 import type { Diagnostic, LayerEntry, SourceLocation } from '../engine/types';
-import { getLineCol, stripBom } from './jsonLayer';
+import { lineLocator, stripBom } from './jsonLayer';
 import { yamlValuesSource, type ValueShape, type ValuesLayerInfo, type ValuesSourceResult } from './structuredValues';
 
 /**
@@ -48,12 +48,7 @@ export function jsonValuesSource(info: ValuesLayerInfo, text: string): ValuesSou
     return unusable(info, { severity: 'error', message: `file is larger than ${MAX_STRUCTURED_FILE_CHARS} characters and is not read` });
   }
   text = stripBom(text);
-  /**
-   * Locates an offset in the file.
-   * @param offset 0-based character offset.
-   * @returns The location.
-   */
-  const loc = (offset: number): SourceLocation => ({ filePath: info.filePath, ...getLineCol(text, offset) });
+  const loc = lineLocator(text, info.filePath);
   const errors: ParseError[] = [];
   const root = parseTree(text, errors, { allowTrailingComma: false, disallowComments: true });
   if (errors.length > 0) {
